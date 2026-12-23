@@ -1,19 +1,40 @@
-# Apptsl 开发环境
+# Apptsl
 
-以 deploy 登录，执行 cd /opt/apps/apptsl && source ./env。公共软件位于 /opt/software，需自行维护升级。
-- ./manage status 检查数据库、接口和公钥。./manage start 启动服务。
-- ./manage build 编译 Go、网页和微信小程序。更新后端后运行 systemctl --user restart apptsl-api。手动构建输出到 web/dist，3000 的自动预览由独立服务发布。微信小程序 web/dist/build/mp-weixin 尚未配置 AppID。
-- ./manage dev 仅供服务器本机调试。
-- systemctl --user status leiko-db apptsl-api leiko-nginx 查看状态。日志可用 journalctl --user -u apptsl-api 等查看，Nginx 错误日志位于 /opt/software/nginx/logs。
-- nginx -t -p /opt/software/nginx/ -c conf/nginx.conf -e stderr && systemctl --user reload leiko-nginx
-- HTTPS 3000 提供预览、健康检查与公钥。系统 leiko-https.socket 将 443 接到 127.0.0.1:14443，仅公开公钥。未注册 Fleet API，未实现授权回调。
-- 数据与数据库套接字在 /opt/data/postgresql。应用套接字在 state。禁止提交证书、密钥和数据库。
-- certs/apptsl.leiko.cn.pem 与 certs/apptsl.leiko.cn.key 供两个入口使用。/opt/apps/appcar/certs 备用。DigiCert 手动更换。通配符由 /opt/certs/wildcard 独立管理，未启用自动续期。Fleet 私钥位于 ~/.config/apptsl。
-- 本站配置在 /opt/software/nginx/conf/conf.d/apptsl.leiko.cn.conf。修改后先测试公共配置再重载。
+一个面向 Tesla 车主的个人车辆数据项目，计划在浏览器和微信小程序里查看行程、充电记录与能耗趋势。
 
-## 3000 自动预览
-- 编辑 web/src/pages/index/index.vue 并保存。查看 state/preview-status.txt，出现“已发布 H5”后刷新 https://apptsl.leiko.cn:3000/ 。
-- scripts/preview.py 监控 web/src 下的非隐藏源码，以及 web 下的 index.html、package.json、package-lock.json、vite.config.ts、tsconfig.json。更新依赖仍须单独安装。
-- apptsl-preview.service 启动时也会构建一次。H5 使用临时输出目录，成功后原子交换 state/preview，失败时仍提供原页面。不要手改 preview。微信小程序需要单独构建。
-- 编译错误详情用 journalctl --user -u apptsl-preview -n 50 查看。使用 systemctl --user restart apptsl-preview 可强制重试。
-- 预览无登录保护，只用模拟数据。随源码发布的浏览器代码对访问者可见。现有 Nginx 仅允许首页及 assets 下的 JS 和 CSS，新增图片或字体需另配路径。
+**当前版本 · 连接检查**　前端已支持 H5 和微信小程序构建，后端已实现数据库健康检查。Tesla 授权和车辆数据接入仍在开发中。
+
+[开发指南](docs/development.md) · [架构与接口](docs/architecture.md) · [部署说明](docs/deployment.md)
+
+## 现在能看到什么
+
+打开 H5 首页，点击「重新检测」，可以分别检查网页能否访问 Go 接口、数据库是否响应，以及应用公钥文件能否读取。这样可以先排查自己的服务，再调试车辆授权。
+
+| 首页项目 | 当前检查方式 |
+| --- | --- |
+| Go 接口 | 请求同源的 `GET /api/health` |
+| PostgreSQL | 后端调用 `psql` 执行 `SELECT 1` |
+| 应用公钥 | 浏览器检查公钥文件的 PEM 标头 |
+| Tesla Fleet API | 显示「未注册」，尚未向 Tesla 查询注册状态 |
+
+微信小程序复用页面布局。目前网络检测仅在 H5 启用，小程序显示待联调状态。
+
+## 从哪里开始读代码
+
+- [首页](web/src/pages/index/index.vue) 包含检测按钮、状态展示和请求逻辑。
+- [页面配置](web/src/pages.json) 定义首页路由和导航栏。
+- [Go 服务](backend/main.go) 通过 Unix 套接字接收请求并返回 JSON。
+
+前端使用 uni-app、Vue 3 和 TypeScript。后端使用 Go 标准库，数据库为 PostgreSQL。构建和运行步骤见[开发指南](docs/development.md)。
+
+## 接下来
+
+1. 完成 Tesla OAuth 授权、车辆选择和只读数据接入。
+2. 记录每次行程的里程、耗时与能耗。
+3. 按充电记录汇总电量和费用，让车主能比较不同月份的使用情况。
+
+## 隐私与项目说明
+
+示例和问题报告请使用模拟数据。提交前请移除车辆识别码、位置、行程轨迹、授权令牌和私钥。不要把服务端凭据写进网页或小程序代码。
+
+Apptsl 是独立个人项目，与 Tesla, Inc. 无隶属关系，未获其官方背书。

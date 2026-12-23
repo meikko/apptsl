@@ -2,7 +2,7 @@
 <view class="wrap">
  <view class="top"><text>LEIKO   /   APPTSL</text><text class="tag">开发环境</text></view>
  <view class="title">连接检查</view>
- <view class="sub">apptsl.leiko.cn</view>
+ <view class="sub">Leiko · Apptsl</view>
  <view class="panel"><view v-for="(label,i) in labels" :key="label" class="row"><text>{{label}}</text><text :class="state[i]==='正常'?'ok':'wait'">{{state[i]}}</text></view></view>
  <view class="note">当前仅供内部测试。完成特斯拉平台注册后，才能连接车辆。</view>
  <button v-if="isWeb" @click="check">重新检测</button>

@@ -1,5 +1,0 @@
-export APP="/opt/apps/apptsl"
-export PATH="/opt/software/node/bin:/opt/software/go/bin:/opt/software/postgresql/usr/lib/postgresql/16/bin:/opt/software/nginx/sbin:$PATH"
-export LD_LIBRARY_PATH="/opt/software/postgresql/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export PGDATA="/opt/data/postgresql" PGHOST="/opt/data/postgresql" PGDATABASE=apptsl GOMAXPROCS=2
-umask 077
