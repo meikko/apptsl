@@ -1,0 +1,20 @@
+#!/bin/bash
+# 使用公共软件环境，只暴露测试页，应用与数据库仅限本机。
+set -eu
+cd "/opt/apps/apptsl"
+. ./env
+case "${1:-status}" in
+start) systemctl --user start leiko-db apptsl-api leiko-nginx ;;
+status)
+ pg_isready
+ curl -fsS --resolve apptsl.leiko.cn:3000:127.0.0.1 https://apptsl.leiko.cn:3000/api/health
+ curl -fsS --resolve apptsl.leiko.cn:3000:127.0.0.1 https://apptsl.leiko.cn:3000/.well-known/appspecific/com.tesla.3p.public-key.pem | cmp - <(openssl pkey -in "$HOME/.config/apptsl/fleet-private.pem" -pubout)
+ echo "Fleet key matches"
+ ;;
+build)
+ (cd backend && go build -o api.new . && mv api.new api)
+ (cd web && npm run build:h5 && npm run build:mp-weixin)
+ ;;
+dev) cd web; exec npm run dev:h5 ;;
+*) echo "Usage: ./manage start|status|build|dev"; exit 2;;
+esac

@@ -1,0 +1,22 @@
+tools/
+logs/
+state/
+web/node_modules/
+web/dist/
+*.pem
+.env
+backend/api
+
+
+/certs/
+*.key
+
+# Local secrets and deployment files
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.p8
+*.jks
+*.sql
+.DS_Store
