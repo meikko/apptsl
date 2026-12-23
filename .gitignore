@@ -36,3 +36,4 @@ backend/api
 .ssh/
 *.local
 project.private.config.json
+/web/.env.example

@@ -1,1 +1,74 @@
-{"pages":[{"path":"pages/index/index","style":{"navigationBarTitleText":"Leiko · 连接检查"}}],"globalStyle":{"navigationBarBackgroundColor":"#10191e","navigationBarTextStyle":"white"}}
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "Leiko · 连接检查"
+      }
+    },
+    {
+      "path": "pages/tesla/home",
+      "style": {
+        "navigationBarTitleText": "Apptsl · 车况",
+        "navigationBarBackgroundColor": "#06070a",
+        "backgroundColor": "#06070a"
+      }
+    },
+    {
+      "path": "pages/auth/login",
+      "style": {
+        "navigationBarTitleText": "Apptsl · 登录",
+        "navigationBarBackgroundColor": "#06070a",
+        "backgroundColor": "#06070a"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "subpackages/drives",
+      "pages": [
+        {
+          "path": "list",
+          "style": {
+            "navigationBarTitleText": "Apptsl · 行程",
+            "navigationBarBackgroundColor": "#06070a",
+            "backgroundColor": "#06070a"
+          }
+        },
+        {
+          "path": "replay",
+          "style": {
+            "navigationBarTitleText": "Apptsl · 轨迹回放",
+            "navigationBarBackgroundColor": "#06070a",
+            "backgroundColor": "#06070a"
+          }
+        }
+      ]
+    },
+    {
+      "root": "subpackages/energy",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "Apptsl · 电量",
+            "navigationBarBackgroundColor": "#06070a",
+            "backgroundColor": "#06070a"
+          }
+        },
+        {
+          "path": "charge-detail",
+          "style": {
+            "navigationBarTitleText": "Apptsl · 充电曲线",
+            "navigationBarBackgroundColor": "#06070a",
+            "backgroundColor": "#06070a"
+          }
+        }
+      ]
+    }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#10191e",
+    "navigationBarTextStyle": "white"
+  }
+}
