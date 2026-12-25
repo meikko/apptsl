@@ -2,22 +2,11 @@
   <view class="map-container">
     <!-- #ifdef H5 -->
     <view v-if="amapReady" ref="amapEl" class="map-surface" />
-    <view
-      v-else
-      ref="sandboxBox"
-      class="map-surface sandbox-surface"
-      @pointerdown="onPanStart"
-      @pointermove="onPanMove"
-      @pointerup="onPanEnd"
-      @pointerleave="onPanEnd"
-    >
-      <view class="sandbox-badge">
-        <text>{{ amapKeyConfigured ? '高德地图加载中…' : '暗黑矢量沙箱 · 预留高德 Key' }}</text>
-      </view>
+    <view v-else ref="sandboxBox" class="map-surface sandbox-surface">
       <view class="zoom-controls">
         <view class="zoom-btn" @click.stop="zoomBy(1.25)"><text>+</text></view>
         <view class="zoom-btn" @click.stop="zoomBy(0.8)"><text>−</text></view>
-        <view class="zoom-btn" @click.stop="resetView"><text>⌖</text></view>
+        <view class="zoom-btn" @click.stop="resetView"><text>复位</text></view>
       </view>
     </view>
     <!-- #endif -->
@@ -31,7 +20,7 @@
       :scale="10"
       :polyline="mpPolylines"
       :markers="mpMarkers"
-      :include-points="mpIncludePoints"
+      :include-points="followCar ? [] : mpIncludePoints"
       :enable-3D="true"
       :show-compass="true"
       @markertap="onMpMarkerTap"
@@ -42,12 +31,18 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getTrackColor, type MergedTrackPoint, type MergedWaypoint, type TrackColorMode } from '../utils/routeMerge'
+import {
+  getTrackColor,
+  type MergedTrackPoint,
+  type MergedWaypoint,
+  type TrackColorMode,
+} from '../utils/routeMerge'
 
 const props = withDefaults(
   defineProps<{
     points: MergedTrackPoint[]
     waypoints: MergedWaypoint[]
+    marker?: MergedTrackPoint
     currentIndex: number
     colorMode: TrackColorMode
     followCar: boolean
@@ -67,50 +62,40 @@ const emit = defineEmits<{
 
 const amapKey = (import.meta.env.VITE_AMAP_KEY as string | undefined) || ''
 const amapSecurity = (import.meta.env.VITE_AMAP_SECURITY_CODE as string | undefined) || ''
-const amapKeyConfigured = computed(() => Boolean(amapKey))
+
 const amapReady = ref(false)
 
-// ---- MP-WEIXIN computed layers ----
+const current = computed(() => props.marker || props.points[props.currentIndex])
+// A sample colours its incoming edge. Never merge across a break.
+const runs = computed(() => {
+  const pts = props.points
+  const cuts = new Set(props.segmentBreaks)
+  const lines: { start: number; end: number; color: string }[] = []
+  for (let i = 1; i < pts.length; i++) {
+    if (cuts.has(i) || pts[i].breakBefore || pts[i-1].segment !== pts[i].segment) continue
+    const color = getTrackColor(pts[i], props.colorMode)
+    const last = lines[lines.length-1]
+    if (last && last.end === i-1 && last.color === color) last.end = i
+    else lines.push({ start: i-1, end: i, color })
+  }
+  return lines
+})
+
+// #ifdef MP-WEIXIN
 const mpCenter = computed(() => {
-  const cur = props.points[props.currentIndex] || props.points[0]
+  const cur = props.followCar ? current.value : props.points[0]
   return cur ? { lat: cur.lat, lng: cur.lng } : { lat: 30.8, lng: 121.0 }
 })
 
 const mpIncludePoints = computed(() => {
   const step = Math.max(1, Math.floor(props.points.length / 40))
-  return props.points.filter((_, i) => i % step === 0).map((p) => ({ latitude: p.lat, longitude: p.lng }))
+  return props.points.filter((_, i) => i % step === 0 || i === props.points.length - 1).map((p) => ({ latitude: p.lat, longitude: p.lng }))
 })
 
-const mpPolylines = computed(() => {
-  const pts = props.points
-  if (pts.length < 2) return []
-  const breakSet = new Set(props.segmentBreaks)
-  const lines: any[] = []
-  let curColor = getTrackColor(pts[0], props.colorMode)
-  let bucket = [{ latitude: pts[0].lat, longitude: pts[0].lng }]
-
-  for (let i = 1; i < pts.length; i++) {
-    if (breakSet.has(i)) {
-      if (bucket.length >= 2) {
-        lines.push({ points: bucket, color: curColor, width: 5, arrowLine: true })
-      }
-      curColor = getTrackColor(pts[i], props.colorMode)
-      bucket = [{ latitude: pts[i].lat, longitude: pts[i].lng }]
-      continue
-    }
-    const nextColor = getTrackColor(pts[i], props.colorMode)
-    bucket.push({ latitude: pts[i].lat, longitude: pts[i].lng })
-    if (nextColor !== curColor && bucket.length >= 2) {
-      lines.push({ points: bucket, color: curColor, width: 5 })
-      curColor = nextColor
-      bucket = [{ latitude: pts[i].lat, longitude: pts[i].lng }]
-    }
-  }
-  if (bucket.length >= 2) {
-    lines.push({ points: bucket, color: curColor, width: 5 })
-  }
-  return lines
-})
+const mpPolylines = computed(() => runs.value.map(({ start, end, color }) => ({
+  points: props.points.slice(start,end+1).map(p => ({ latitude: p.lat, longitude: p.lng })),
+  color, width: 5,
+})))
 
 const mpMarkers = computed(() => {
   const markers: any[] = props.waypoints.map((wp, idx) => ({
@@ -119,22 +104,22 @@ const mpMarkers = computed(() => {
     longitude: wp.lng,
     title: wp.title,
     callout: {
-      content: `${wp.kind === 'charge_stop' ? '⚡ ' : ''}${wp.title}`,
-      color: '#f4f6fa',
-      bgColor: '#121826',
+      content: wp.title,
+      color: '#24486d',
+      bgColor: '#ffffff',
       borderRadius: 10,
       padding: 6,
-      display: wp.kind === 'charge_stop' ? 'ALWAYS' : 'BYCLICK',
+      display: 'BYCLICK',
     },
   }))
-  const cur = props.points[props.currentIndex]
+  const cur = current.value
   if (cur) {
     markers.push({
       id: 999,
       latitude: cur.lat,
       longitude: cur.lng,
       rotate: cur.heading,
-      title: `${cur.speedKmh} km/h`,
+      title: cur.speedKmh == null ? '—' : `${cur.speedKmh} km/h`,
     })
   }
   return markers
@@ -145,6 +130,8 @@ function onMpMarkerTap(e: any) {
   const wp = props.waypoints[id - 1]
   if (wp) emit('waypointClick', wp)
 }
+
+// #endif
 
 // ---- H5 Sandbox & AMap JS API 2.0 ----
 // #ifdef H5
@@ -166,16 +153,6 @@ let dragStartY = 0
 let amapInstance: any = null
 let amapCarMarker: any = null
 let amapOverlays: any[] = []
-
-const CITY_LANDMARKS = [
-  { name: '上海', lat: 31.2304, lng: 121.4737 },
-  { name: '嘉兴', lat: 30.7468, lng: 120.7555 },
-  { name: '杭州', lat: 30.2741, lng: 120.1551 },
-  { name: '绍兴', lat: 30.0303, lng: 120.5802 },
-  { name: '宁波', lat: 29.8683, lng: 121.544 },
-  { name: '张江', lat: 31.2035, lng: 121.6022 },
-  { name: '陆家嘴', lat: 31.2397, lng: 121.4998 },
-]
 
 function getBounds() {
   let minLat = Infinity
@@ -201,8 +178,9 @@ function getBounds() {
   }
 }
 
+const bounds = computed(getBounds)
 function projectPoint(lat: number, lng: number, w: number, h: number) {
-  const b = getBounds()
+  const b = bounds.value
   const latRange = b.maxLat - b.minLat
   const lngRange = b.maxLng - b.minLng
   const cosLat = Math.cos(((b.minLat + b.maxLat) * 0.5 * Math.PI) / 180)
@@ -215,9 +193,9 @@ function projectPoint(lat: number, lng: number, w: number, h: number) {
 
   let anchorLat = midLat
   let anchorLng = midLng
-  if (props.followCar && props.points[props.currentIndex]) {
-    anchorLat = props.points[props.currentIndex].lat
-    anchorLng = props.points[props.currentIndex].lng
+  if (props.followCar && current.value) {
+    anchorLat = current.value.lat
+    anchorLng = current.value.lng
   }
 
   const x = w / 2 + (lng - anchorLng) * cosLat * baseScale + (props.followCar ? 0 : panX)
@@ -235,11 +213,20 @@ function ensureSandboxCanvas() {
   c.style.width = '100%'
   c.style.height = '100%'
   c.style.display = 'block'
+  c.onpointerdown = onPanStart
+  c.onpointermove = onPanMove
+  c.onpointerup = onPanEnd
+  c.onpointercancel = () => {
+    isPanning = false
+  }
   host.insertBefore(c, host.firstChild)
   sandboxCanvas = c
   return c
 }
 
+// Cache projected paths at a fixed origin. Following the marker only translates them.
+let paths: { color: string; path: Path2D }[] = []
+let pathKey = ''
 function drawSandbox() {
   const canvas = ensureSandboxCanvas()
   const box = getDomEl(sandboxBox.value)
@@ -259,9 +246,9 @@ function drawSandbox() {
 
   // Deep obsidian-blue cartographic backdrop
   const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.85)
-  bg.addColorStop(0, '#0f1624')
-  bg.addColorStop(0.65, '#090d16')
-  bg.addColorStop(1, '#06080d')
+  bg.addColorStop(0, '#e1ecf9')
+  bg.addColorStop(0.65, '#f1f6fb')
+  bg.addColorStop(1, '#faf8f3')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, w, h)
 
@@ -269,108 +256,52 @@ function drawSandbox() {
   ctx.strokeStyle = 'rgba(130, 165, 220, 0.06)'
   ctx.lineWidth = 1
   const gridGap = 36
-  for (let gx = (panX % gridGap); gx < w; gx += gridGap) {
+  for (let gx = panX % gridGap; gx < w; gx += gridGap) {
     ctx.beginPath()
     ctx.moveTo(gx, 0)
     ctx.lineTo(gx, h)
     ctx.stroke()
   }
-  for (let gy = (panY % gridGap); gy < h; gy += gridGap) {
+  for (let gy = panY % gridGap; gy < h; gy += gridGap) {
     ctx.beginPath()
     ctx.moveTo(0, gy)
     ctx.lineTo(w, gy)
     ctx.stroke()
   }
 
-  // Subtle city labels in viewport
-  ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif'
-  ctx.textAlign = 'center'
-  for (const city of CITY_LANDMARKS) {
-    const pos = projectPoint(city.lat, city.lng, w, h)
-    if (pos.x < 20 || pos.x > w - 20 || pos.y < 20 || pos.y > h - 20) continue
-    ctx.fillStyle = 'rgba(201, 164, 106, 0.22)'
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(160, 178, 204, 0.45)'
-    ctx.fillText(city.name, pos.x, pos.y - 8)
+  const origin = props.points[0]
+  if (!origin) { ctx.restore(); return }
+  const anchor = projectPoint(origin.lat, origin.lng, w, h)
+  const key = [w,h,zoom].join('/')
+  if (pathKey !== key) {
+    pathKey = key
+    paths = runs.value.map(({ start, end, color }) => {
+      const path = new Path2D()
+      for (let i = start; i <= end; i++) {
+        const p = props.points[i]
+        const { x, y } = projectPoint(p.lat, p.lng, w, h)
+        if (i === start) path.moveTo(x-anchor.x,y-anchor.y)
+        else path.lineTo(x-anchor.x,y-anchor.y)
+      }
+      return { color, path }
+    })
   }
-
-  const pts = props.points
-  const breakSet = new Set(props.segmentBreaks)
-
-  // 1. Unplayed faint base track (full route overview)
+  ctx.save()
+  ctx.translate(anchor.x,anchor.y)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  for (let i = 1; i < pts.length; i++) {
-    const a = projectPoint(pts[i - 1].lat, pts[i - 1].lng, w, h)
-    const b = projectPoint(pts[i].lat, pts[i].lng, w, h)
-    if (breakSet.has(i)) {
-      ctx.save()
-      ctx.strokeStyle = 'rgba(201, 164, 106, 0.42)'
-      ctx.lineWidth = 1.6
-      ctx.setLineDash([4, 5])
-      ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.stroke()
-      ctx.restore()
-      continue
-    }
-    const color = getTrackColor(pts[i], props.colorMode)
-    const isPlayed = i <= props.currentIndex
-    if (isPlayed) {
-      // Outer neon glow
-      ctx.strokeStyle = color + '44'
-      ctx.lineWidth = 9
-      ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.stroke()
-
-      // Core bright stroke
-      ctx.strokeStyle = color
-      ctx.lineWidth = 3.6
-      ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.stroke()
-    } else {
-      ctx.strokeStyle = color + '45'
-      ctx.lineWidth = 2.6
-      ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.stroke()
-    }
+  ctx.lineWidth = 4
+  for (const { path, color } of paths) {
+    ctx.strokeStyle = color
+    ctx.stroke(path)
   }
+  ctx.restore()
 
-  // 2. Waypoints (Start / End / Glowing Gold Supercharger Stops)
+  // 2. Waypoints (Start / End)
   for (const wp of props.waypoints) {
     const pos = projectPoint(wp.lat, wp.lng, w, h)
-    if (wp.kind === 'charge_stop') {
-      ctx.fillStyle = 'rgba(201, 164, 106, 0.25)'
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, 14, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.fillStyle = '#d9b87c'
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.fillStyle = '#090b10'
-      ctx.font = 'bold 10px sans-serif'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('⚡', pos.x, pos.y + 0.5)
-
-      // Label tag
-      ctx.font = '10px -apple-system, sans-serif'
-      ctx.fillStyle = '#e8cf9b'
-      ctx.fillText(wp.title.split('·')[0].trim(), pos.x, pos.y - 19)
-    } else {
-      const col = wp.kind === 'start' ? '#34d399' : '#63b3ff'
+    {
+      const col = wp.kind === 'start' ? '#9a7439' : '#2563b3'
       ctx.fillStyle = col + '35'
       ctx.beginPath()
       ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2)
@@ -379,8 +310,8 @@ function drawSandbox() {
       ctx.beginPath()
       ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = '#dfe7f5'
-      ctx.font = '10px -apple-system, sans-serif'
+      ctx.fillStyle = '#304765'
+      ctx.font = '11px -apple-system, "PingFang SC", system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'
       ctx.fillText(wp.kind === 'start' ? '起' : '终', pos.x, pos.y - 11)
@@ -388,7 +319,7 @@ function drawSandbox() {
   }
 
   // 3. Animated directional Tesla cursor
-  const cur = pts[props.currentIndex]
+  const cur = current.value
   if (cur) {
     const pos = projectPoint(cur.lat, cur.lng, w, h)
     const speedCol = getTrackColor(cur, props.colorMode)
@@ -422,7 +353,12 @@ function drawSandbox() {
   ctx.restore()
 }
 
+let pressX = 0,
+  pressY = 0
 function onPanStart(e: PointerEvent) {
+  sandboxCanvas?.setPointerCapture(e.pointerId)
+  pressX = e.clientX
+  pressY = e.clientY
   isPanning = true
   dragStartX = e.clientX
   dragStartY = e.clientY
@@ -438,8 +374,8 @@ function onPanMove(e: PointerEvent) {
 }
 
 function onPanEnd(e: PointerEvent) {
-  if (isPanning && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 4) {
-    // Check click on charge waypoint
+  if (isPanning && Math.hypot(e.clientX - pressX, e.clientY - pressY) < 4) {
+    // Waypoint hit test
     const box = getDomEl(sandboxBox.value)
     if (box) {
       const rect = box.getBoundingClientRect()
@@ -498,7 +434,7 @@ function mountAmap(AMap: any) {
       zoom: 10,
       pitch: 38,
       viewMode: '3D',
-      mapStyle: 'amap://styles/darkblue',
+      mapStyle: 'amap://styles/normal',
       center: first ? [first.lng, first.lat] : [121.47, 31.23],
     })
     renderAmapLayers(AMap)
@@ -511,16 +447,12 @@ function renderAmapLayers(AMap: any) {
     amapInstance.remove(amapOverlays)
     amapOverlays = []
   }
-  const pts = props.points
-  const breakSet = new Set(props.segmentBreaks)
-  for (let i = 1; i < pts.length; i++) {
-    if (breakSet.has(i)) continue
+  if (amapCarMarker) amapInstance.remove(amapCarMarker)
+  amapCarMarker = null
+  for (const { start, end, color } of runs.value) {
     const line = new AMap.Polyline({
-      path: [
-        [pts[i - 1].lng, pts[i - 1].lat],
-        [pts[i].lng, pts[i].lat],
-      ],
-      strokeColor: getTrackColor(pts[i], props.colorMode),
+      path: props.points.slice(start,end+1).map(p => [p.lng,p.lat]),
+      strokeColor: color,
       strokeWeight: 5,
       strokeOpacity: 0.92,
     })
@@ -534,9 +466,11 @@ function renderAmapLayers(AMap: any) {
     m.on('click', () => emit('waypointClick', wp))
     amapOverlays.push(m)
   }
-  amapInstance.add(amapOverlays)
-  amapInstance.setFitView(amapOverlays)
-  const cur = pts[props.currentIndex]
+  if (amapOverlays.length) {
+    amapInstance.add(amapOverlays)
+    amapInstance.setFitView(amapOverlays)
+  }
+  const cur = current.value
   if (cur) {
     amapCarMarker = new AMap.Marker({ position: [cur.lng, cur.lat] })
     amapInstance.add(amapCarMarker)
@@ -561,11 +495,24 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [props.points, props.waypoints, props.currentIndex, props.colorMode, props.followCar],
+  () => [runs.value, props.waypoints],
+  () => {
+    pathKey = ''
+    if (amapInstance) renderAmapLayers((window as any).AMap)
+  },
+)
+watch(
+  () => [props.points, props.waypoints, current.value, props.colorMode, props.followCar],
   () => {
     if (amapReady.value && amapInstance && (window as any).AMap) {
-      const cur = props.points[props.currentIndex]
-      if (cur && amapCarMarker) {
+      const cur = current.value
+      if (!cur) return amapCarMarker?.hide()
+      if (!amapCarMarker) {
+        amapCarMarker = new (window as any).AMap.Marker({ position: [cur.lng,cur.lat] })
+        amapInstance.add(amapCarMarker)
+      }
+      if (amapCarMarker) {
+        amapCarMarker.show()
         amapCarMarker.setPosition([cur.lng, cur.lat])
         if (props.followCar) amapInstance.setCenter([cur.lng, cur.lat])
       }
@@ -586,7 +533,7 @@ watch(
   border-radius: 24px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #080b13;
+  background: #e8eff6;
 }
 
 .map-surface {
@@ -610,19 +557,6 @@ watch(
   display: block;
 }
 
-.sandbox-badge {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(10, 14, 22, 0.72);
-  border: 1px solid rgba(201, 164, 106, 0.3);
-  backdrop-filter: blur(12px);
-  font-size: 11px;
-  color: #dcc08c;
-}
-
 .zoom-controls {
   position: absolute;
   right: 12px;
@@ -633,17 +567,17 @@ watch(
 }
 
 .zoom-btn {
-  width: 32px;
-  height: 32px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
-  background: rgba(14, 19, 30, 0.78);
+  background: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
+
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #eef3fb;
-  font-size: 16px;
+  color: #2563b3;
+  font-size: 13px;
   font-weight: 600;
 }
 </style>

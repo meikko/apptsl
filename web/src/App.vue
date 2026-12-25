@@ -3,6 +3,7 @@ export default {}
 </script>
 <style>
 @import './styles/glass-theme.css';
+@import './styles/product.css';
 page {
   background: #10191e;
   color: #e9f0f1;

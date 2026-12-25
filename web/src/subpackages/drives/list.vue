@@ -1,510 +1,160 @@
 <template>
-  <view class="apple-page">
-    <view class="apple-shell">
-      <view class="page-head">
-        <view>
-          <text class="page-title">历史行程与轨迹</text>
-          <text class="page-sub">WGS-84 → GCJ-02 实时纠偏 · 支持多行程虚拟合并动态回放</text>
-        </view>
-        <view
-          class="glass-pill"
-          :class="mergeMode ? 'glass-pill-gold' : 'glass-pill-blue'"
-          @click="toggleMergeMode"
+  <view class="product"
+    ><view class="body">
+      <view class="pair">
+        <view class="tabs"
+          ><view
+            v-for="n in periods"
+            :key="n"
+            class="choice"
+            :class="{ chosen: n === days }"
+            @click="days = n"
+            >{{ n === 1 ? '今日' : '近 7 日' }}</view
+          ></view
         >
-          <text>{{ mergeMode ? '退出多选' : '多选合并' }}</text>
+        <view class="action" @click="toggle">{{ multi ? '取消' : '多选合并' }}</view>
+      </view>
+      <Feedback :status="stats.r" @retry="stats.refresh" />
+      <view class="summary journey" v-if="stats.r.data">
+        <view v-for="m in metrics" :key="m[0]" class="figure">
+          <view class="secondary">{{ m[0] }}</view>
+          <view class="amount">{{ m[1] }}<text class="unit">{{ m[2] }}</text></view>
         </view>
       </view>
-
-      <!-- Overview KPI Strip -->
-      <view class="kpi-strip glass-card">
-        <view class="kpi-cell">
-          <text class="kpi-val gold-text tabular-num">{{ totalKm.toFixed(1) }}</text>
-          <text class="kpi-lbl">累计里程 km</text>
-        </view>
-        <view class="kpi-cell">
-          <text class="kpi-val blue-text tabular-num">{{ avgWhKm }}</text>
-          <text class="kpi-lbl">平均电耗 Wh/km</text>
-        </view>
-        <view class="kpi-cell">
-          <text class="kpi-val tabular-num">{{ maxSpeed }}</text>
-          <text class="kpi-lbl">最高车速 km/h</text>
-        </view>
-        <view class="kpi-cell">
-          <text class="kpi-val tabular-num">{{ store.drives.length }}</text>
-          <text class="kpi-lbl">记录段数</text>
-        </view>
-      </view>
-
-      <!-- Smart Long-Trip Auto-Grouping Card -->
-      <view v-for="grp in suggestedGroups" :key="grp.id" class="smart-card glass-card glass-card-gold">
-        <view class="smart-top">
-          <view class="glass-pill glass-pill-gold"><text>✦ 智能长途聚组建议</text></view>
-          <text class="smart-date tabular-num">{{ grp.dateLabel }}</text>
-        </view>
-        <text class="smart-title">{{ grp.title }}</text>
-        <text class="smart-sub">{{ grp.subtitle }}</text>
-        <text class="smart-note">仅在前端动态渲染时虚拟拼合，不修改数据库原始分段记录。</text>
-        <view class="smart-actions">
-          <button class="glass-btn glass-btn-gold smart-btn" @click="launchReplay(grp.driveIds)">
-            一键合并动态回放 →
-          </button>
-        </view>
-      </view>
-
-      <!-- Filter Bar -->
-      <view class="filter-row">
-        <view
-          v-for="f in filters"
-          :key="f.id"
-          class="filter-chip"
-          :class="{ active: activeFilter === f.id }"
-          @click="activeFilter = f.id"
-        >
-          <text>{{ f.label }}</text>
-        </view>
-      </view>
-
-      <!-- Drive List -->
-      <view class="drive-list">
-        <view
-          v-for="drv in filteredDrives"
-          :key="drv.id"
-          class="drive-card glass-card"
-          :class="{ 'drive-selected': mergeMode && selectedSet.has(drv.id) }"
-          @click="onDriveTap(drv.id)"
-        >
-          <view class="drive-top">
-            <view class="drive-title-row">
-              <view v-if="mergeMode" class="check-box" :class="{ checked: selectedSet.has(drv.id) }">
-                <text v-if="selectedSet.has(drv.id)" class="check-mark">✓</text>
-              </view>
-              <text class="drive-title">{{ maskDriveTitle(drv.title) }}</text>
-            </view>
-            <text class="drive-date tabular-num">{{ drv.startedAt.slice(5) }}</text>
+      <view v-for="group in groups" :key="group.day">
+        <view class="day">{{ group.day === date(today) ? '今天' : group.day }}</view>
+        <view class="pair entry trip" :class="{ picked: multi && selected.includes(d.id) }" v-for="d in group.items" :key="d.id" @click="pick(d.id)">
+          <view v-if="multi" class="check" :class="{ checked: selected.includes(d.id) }" />
+          <view class="grow">
+            <view class="route"
+              ><text class="crop">{{ place(d.startAddress, state.privacyMode, '起点') }}</text
+              ><view class="link" /><text class="crop">{{ place(d.endAddress, state.privacyMode, '终点') }}</text></view
+            >
+            <view class="secondary">{{ timeSpan(d) }} · {{ duration(minutes(d)) }}</view>
           </view>
-
-          <view class="drive-route-meta">
-            <text class="route-addr">
-              {{ maskText(drv.startGeofence || drv.startAddress, store.state.privacyMode) }}
-              →
-              {{ maskText(drv.endGeofence || drv.endAddress, store.state.privacyMode) }}
-            </text>
-          </view>
-
-          <view class="drive-metrics">
-            <view class="dm-item">
-              <text class="dm-val gold-text tabular-num">{{ drv.distanceKm }} km</text>
-              <text class="dm-lbl">{{ formatDurationMin(drv.durationMin) }}</text>
-            </view>
-            <view class="dm-item">
-              <text class="dm-val blue-text tabular-num">{{ drv.efficiencyWhKm }} Wh/km</text>
-              <text class="dm-lbl">耗电 {{ drv.energyUsedKwh }} kWh</text>
-            </view>
-            <view class="dm-item">
-              <text class="dm-val tabular-num">{{ drv.startBattery }}% → {{ drv.endBattery }}%</text>
-              <text class="dm-lbl">均 {{ drv.avgSpeedKmh }} / 极 {{ drv.maxSpeedKmh }} km/h</text>
-            </view>
-          </view>
-
-          <view class="drive-foot">
-            <view class="tag-list">
-              <text v-for="t in drv.tags" :key="t" class="drv-tag">{{ t }}</text>
-              <text class="drv-tag tabular-num">爬升 +{{ drv.ascentM }}m</text>
-            </view>
-            <text class="replay-link">{{ mergeMode ? (selectedSet.has(drv.id) ? '已勾选' : '点击勾选') : '动态回放 →' }}</text>
-          </view>
+          <view class="right"
+            ><view class="amount">{{ num(d.distanceKm, '', 1) }}<text class="unit">km</text></view><view class="secondary">{{ num(totals([d]).whKm, ' Wh/km') }}</view></view
+          >
         </view>
       </view>
-    </view>
-
-    <!-- Floating Multi-Select Virtual Merge Action Bar -->
-    <view v-if="mergeMode" class="merge-bar-wrap">
-      <view class="merge-bar glass-card glass-card-blue">
-        <view class="merge-info">
-          <text class="merge-count tabular-num">已选 {{ selectedIds.length }} 段 · 共 {{ selectedSummary.km }} km</text>
-          <text class="merge-sub">虚拟合并展示 · 保留原始数据库记录</text>
-        </view>
-        <button
-          class="glass-btn glass-btn-gold merge-go-btn"
-          :disabled="selectedIds.length === 0"
-          @click="launchReplay(selectedIds)"
-        >
-          合并回放
-        </button>
-      </view>
-    </view>
-
-    <GlassTabBar current="drives" />
-  </view>
+      <Feedback v-if="car" :status="list" :empty="!rows.length ? '暂无行程' : ''" @retry="more" />
+      <view class="action" v-if="list.data?.nextCursor && !list.busy" @click="more">加载更多</view>
+      <view v-if="multi" class="footer pair"
+        ><text class="small">已选 {{ selected.length }} 段　{{ num(sum, ' km', 1) }}</text
+        ><view class="primary" :class="{ disabled: selected.length < 2 }" @click="merge"
+          >合并回放</view
+        ></view
+      >
+      <view v-if="multi" style="height: 80px" /> </view
+    ><GlassTabBar current="drives"
+  /></view>
 </template>
-
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { onReachBottom } from '@dcloudio/uni-app'
 import GlassTabBar from '../../components/GlassTabBar.vue'
-import { useApptslStore } from '../../services/store'
-import { formatDurationMin, maskText } from '../../utils/format'
-import { detectLongTripGroups } from '../../utils/routeMerge'
-
-const store = useApptslStore()
-
-const mergeMode = ref(false)
-const selectedIds = ref<string[]>(['drv-trip-1', 'drv-trip-2', 'drv-trip-3'])
-const activeFilter = ref<'all' | 'highway' | 'commute'>('all')
-
-const filters: Array<{ id: 'all' | 'highway' | 'commute'; label: string }> = [
-  { id: 'all', label: '全部行程' },
-  { id: 'highway', label: '高速长途' },
-  { id: 'commute', label: '城市通勤' },
-]
-
-const selectedSet = computed(() => new Set(selectedIds.value))
-
-const suggestedGroups = computed(() =>
-  detectLongTripGroups(store.drives, store.chargingSessions),
+import Feedback from '../../components/Feedback.vue'
+import { useApptslStore, useDay, useList, useResource } from '../../services/store'
+import { totals } from '../../services/stats'
+import { num, date, place, timeSpan, duration, minutes } from '../../utils/format'
+import type { Drive } from '../../services/types'
+const { state, activeVehicle: car, setReplayDrives } = useApptslStore(),
+  today = useDay()
+const periods = [1, 7] as const,
+  days = ref<1 | 7>(1),
+  multi = ref(false),
+  selected = ref<string[]>([])
+const stats = useResource(
+  (api, v) => api.driveStats(v, days.value),
+  () => [days.value, today.value],
 )
-
-const filteredDrives = computed(() => {
-  if (activeFilter.value === 'highway') {
-    return store.drives.filter((d) => d.distanceKm >= 50)
-  }
-  if (activeFilter.value === 'commute') {
-    return store.drives.filter((d) => d.distanceKm < 50)
-  }
-  return store.drives
+const { rows, list, more } = useList((api, v, c) => api.drives(v, c))
+const metrics = computed(() => {
+  const d = stats.r.data
+  return [
+    ['累计里程', num(d.distanceKm, '', 1), 'km'],
+    ['平均电耗', num(d.whKm), 'Wh/km'],
+    ['最高车速', num(d.maxSpeedKmh), 'km/h'],
+    ['记录段数', num(d.count), '段'],
+  ]
 })
-
-const totalKm = computed(() => store.drives.reduce((s, d) => s + d.distanceKm, 0))
-const totalKwh = computed(() => store.drives.reduce((s, d) => s + d.energyUsedKwh, 0))
-const avgWhKm = computed(() => (totalKm.value > 0 ? Math.round((totalKwh.value * 1000) / totalKm.value) : 0))
-const maxSpeed = computed(() => Math.max(...store.drives.map((d) => d.maxSpeedKmh), 0))
-
-const selectedSummary = computed(() => {
-  const picked = store.drives.filter((d) => selectedSet.value.has(d.id))
-  return {
-    km: picked.reduce((s, d) => s + d.distanceKm, 0).toFixed(1),
+const groups = computed(() => {
+  const map = new Map<string, Drive[]>()
+  for (const d of rows.value) {
+    const day = date(d.startTs)
+    if (!map.has(day)) map.set(day, [])
+    map.get(day).push(d)
   }
+  return Array.from(map, ([day, items]) => ({ day, items }))
 })
-
-function maskDriveTitle(title: string) {
-  if (!store.state.privacyMode) return title
-  return title.replace('陆家嘴家', '住宅区').replace('张江科学城', '办公区')
+const sum = computed(() => totals(rows.value.filter((x) => selected.value.includes(x.id))).distanceKm)
+watch([car, today], () => {
+  selected.value = []
+  multi.value = false
+})
+function toggle() {
+  multi.value = !multi.value
+  selected.value = []
 }
-
-function toggleMergeMode() {
-  mergeMode.value = !mergeMode.value
-}
-
-function onDriveTap(id: string) {
-  if (!mergeMode.value) {
-    launchReplay([id])
-    return
-  }
-  const idx = selectedIds.value.indexOf(id)
-  if (idx >= 0) {
-    selectedIds.value.splice(idx, 1)
-  } else {
-    selectedIds.value.push(id)
-  }
-}
-
-function launchReplay(ids: string[]) {
-  if (!ids.length) {
-    uni.showToast({ title: '请至少选择一段行程', icon: 'none' })
-    return
-  }
-  store.setReplayDrives(ids)
+function open(ids: string[]) {
+  setReplayDrives(ids)
   uni.navigateTo({ url: '/subpackages/drives/replay' })
 }
+function merge() {
+  if (selected.value.length >= 2) {
+    open(selected.value)
+    toggle()
+  }
+}
+function pick(id: string) {
+  if (!multi.value) return open([id])
+  selected.value = selected.value.includes(id)
+    ? selected.value.filter((x) => x !== id)
+    : [...selected.value, id]
+}
+onReachBottom(() => {
+  if (list.data?.nextCursor) more()
+})
 </script>
-
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.page-title {
-  display: block;
-  font-size: 24px;
-  font-weight: 700;
-  color: #f6f2e8;
-}
-
-.page-sub {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #8c99af;
-}
-
-.kpi-strip {
+.product .journey {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 14px 10px;
-  margin-bottom: 14px;
+  grid-template-columns: 1.15fr 1.1fr .9fr;
+  background: var(--mist);
+  gap: 12px 6px;
 }
-
-.kpi-cell {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.figure:first-child { grid-column: 1 / -1; }
+.figure:first-child .amount { font-size: 38px; color: #193f70; letter-spacing: -1px; }
+.figure:first-child .unit { font-size: 15px; }
+.figure .secondary { color: #4c627c; margin: 0 0 4px; }
+.figure .amount { font-size: clamp(17px,4.9vw,22px); }
+.figure .unit { display: inline-block; }
+.day { font-weight: 600; font-size: 19px; margin: 24px 0 12px; }
+.route { padding-left: 18px; position: relative; font-size: 16px; font-weight: 500; }
+.route .crop { display: block; line-height: 23px; }
+.link { height: 7px; }
+.route::before, .route::after {
+  content: ""; position: absolute; left: 0; top: 7px;
+  width: 6px; height: 6px; border: 2px solid var(--blue); border-radius: 50%;
 }
-
-.kpi-val {
-  font-size: 17px;
-  font-weight: 700;
-  color: #f3f6fb;
+.route::after { top: 37px; background: #b28e55; border-color: #b28e55; }
+.link::before { content: ""; position: absolute; left: 4px; top: 19px; width: 2px; height: 16px; background: #cbd8e6; }
+.trip .secondary { margin-top: 9px; }
+.trip .amount { color: #224e83; }
+.product .picked { background: #edf5ff; box-shadow: inset 0 0 0 1.5px #739ed5; }
+.check { width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid #a0abba; flex-shrink: 0; }
+.checked { background: var(--blue); border-color: var(--blue); }
+.checked::after {
+  content: ""; display: block; width: 5px; height: 10px;
+  border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 2px auto;
 }
-
-.kpi-lbl {
-  font-size: 10px;
-  color: #8492a8;
+.footer {
+  position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom));
+  padding: 10px 18px; background: white; z-index: 89; box-shadow: 0 -5px 15px #1834520a;
 }
-
-.smart-card {
-  padding: 16px;
-  margin-bottom: 14px;
-}
-
-.smart-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.smart-date {
-  font-size: 11px;
-  color: #a8b4c9;
-}
-
-.smart-title {
-  display: block;
-  font-size: 17px;
-  font-weight: 700;
-  color: #fbf4e4;
-}
-
-.smart-sub {
-  display: block;
-  margin-top: 4px;
-  font-size: 13px;
-  color: #7cc0ff;
-}
-
-.smart-note {
-  display: block;
-  margin-top: 6px;
-  font-size: 11px;
-  color: #9ba7bc;
-}
-
-.smart-actions {
-  margin-top: 12px;
-}
-
-.smart-btn {
-  height: 42px;
-  font-size: 14px;
-}
-
-.filter-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.filter-chip {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 12px;
-  color: #99a6bc;
-}
-
-.filter-chip.active {
-  background: linear-gradient(135deg, rgba(201, 164, 106, 0.24), rgba(47, 124, 246, 0.24));
-  border-color: rgba(201, 164, 106, 0.42);
-  color: #f7efe0;
-  font-weight: 600;
-}
-
-.drive-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: 64px;
-}
-
-.drive-card {
-  padding: 15px 16px;
-  transition: border-color 0.2s ease;
-}
-
-.drive-selected {
-  border-color: rgba(228, 198, 142, 0.65);
-  box-shadow: 0 12px 32px rgba(201, 164, 106, 0.18);
-}
-
-.drive-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.drive-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.check-box {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(201, 164, 106, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.check-box.checked {
-  background: linear-gradient(135deg, #d9b87c, #b58d50);
-  border-color: #f0d7a7;
-}
-
-.check-mark {
-  font-size: 12px;
-  font-weight: 700;
-  color: #0b0d12;
-}
-
-.drive-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #f3f6fb;
-}
-
-.drive-date {
-  font-size: 11px;
-  color: #8492a8;
-  flex-shrink: 0;
-}
-
-.drive-route-meta {
-  margin-top: 5px;
-}
-
-.route-addr {
-  font-size: 12px;
-  color: #8f9cb3;
-}
-
-.drive-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px;
-  border-radius: 14px;
-  background: rgba(8, 11, 18, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.dm-item {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.dm-val {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f0f4fa;
-}
-
-.dm-lbl {
-  font-size: 10px;
-  color: #8290a6;
-}
-
-.drive-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-}
-
-.tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.drv-tag {
-  font-size: 10px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: rgba(47, 124, 246, 0.14);
-  color: #9ccaff;
-}
-
-.replay-link {
-  font-size: 12px;
-  font-weight: 600;
-  color: #e4c68e;
-}
-
-.merge-bar-wrap {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(82px + env(safe-area-inset-bottom));
-  z-index: 85;
-  padding: 0 16px;
-  display: flex;
-  justify-content: center;
-}
-
-.merge-bar {
-  width: 100%;
-  max-width: 520px;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-radius: 20px;
-}
-
-.merge-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.merge-count {
-  font-size: 14px;
-  font-weight: 700;
-  color: #f6ecd7;
-}
-
-.merge-sub {
-  font-size: 11px;
-  color: #9fc4f5;
-}
-
-.merge-go-btn {
-  height: 38px;
-  padding: 0 18px;
-  font-size: 13px;
-  flex-shrink: 0;
+.footer .primary { flex-shrink: 0; }
+@media (max-width: 365px) {
+  .figure .unit { font-size: 11px; margin-left: 2px; }
+  .route { font-size: 15px; }
 }
 </style>

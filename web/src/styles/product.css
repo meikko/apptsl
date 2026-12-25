@@ -1,0 +1,203 @@
+.product {
+  --pearl: #f6f7f9;
+  --ink: #1a1d22;
+  --mist: linear-gradient(128deg, #dfebfa, #eff5fc);
+  --sun: linear-gradient(128deg, #f3e6cd, #fcf7ef);
+  --lift: 0 6px 20px -10px rgba(38,52,75,.12), 0 1px 3px rgba(38,52,75,.035);
+  --edge: 20px;
+  background: var(--pearl);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  --blue: #2563b3;
+  --soft: #626b79;
+  --gold: #89652f;
+  --line: #e4e8ee;
+}
+.product .body {
+  max-width: 620px;
+  margin: auto;
+  padding: 6px var(--edge);
+}
+.product .row,
+.product .pair,
+.product .tabs,
+.product .metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.product .pair {
+  justify-content: space-between;
+}
+.product .action,
+.product .choice,
+.product .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 500;
+}
+.product .action:active,
+.product .entry:active,
+.product .choice:active {
+  opacity: 0.62;
+}
+.product .primary {
+  background: var(--blue);
+  color: white;
+  border-radius: 15px;
+  padding: 0 16px;
+  font-weight: 600;
+}
+.product .disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.product .tabs {
+  gap: 0;
+  background: #e6ebf1;
+  border-radius: 15px;
+  padding: 3px;
+}
+.product .choice {
+  flex: 1;
+  min-height: 36px;
+  color: var(--soft);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.product .chosen {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #23354e1c;
+  border-radius: 11px;
+  font-weight: 600;
+}
+.product .quiet {
+  font-size: 13px;
+  color: var(--soft);
+}
+.product .gold {
+  color: var(--gold);
+}
+.product .blue {
+  color: var(--blue);
+}
+.product .section {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 26px 0 12px;
+}
+.product .entry {
+  background: white;
+  box-shadow: var(--lift);
+  padding: 16px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+}
+.product .secondary {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.product .metrics {
+  margin: 24px 0;
+  align-items: baseline;
+  gap: 8px;
+}
+.product .metric {
+  flex: 1;
+  min-width: 0;
+}
+.product .value {
+  font-size: clamp(20px, 5.8vw, 30px);
+  letter-spacing: -0.6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.product .hero {
+  font-size: 38px;
+  letter-spacing: -1px;
+  font-weight: 600;
+  line-height: 1.22;
+}
+.product .unit {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--soft);
+  margin-left: 4px;
+}
+.product .notice {
+  padding: 20px 0;
+  text-align: center;
+  color: var(--soft);
+  font-size: 15px;
+}
+.product .right {
+  text-align: right;
+  flex-shrink: 0;
+}
+.product .small {
+  font-size: 13px;
+}
+.product .rule {
+  border-top: 1px solid var(--line);
+}
+.product .spacer {
+  flex: 1;
+}
+.product .wrap {
+  flex-wrap: wrap;
+}
+.product .grow {
+  flex: 1;
+  min-width: 0;
+}
+.product .crop {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.product view, .product text, .product button { font-family: inherit; }
+.product .action, .product .choice, .product .primary { transition: opacity .18s, transform .18s; }
+.product .primary:active, .product .action:active { transform: scale(.97); }
+.product .summary {
+  padding: 18px;
+  margin: 16px 0 22px;
+  background: var(--sun);
+  border-radius: 22px;
+}
+.product .summary .hero { margin-top: 4px; }
+.product .summary .unit { font-size: 14px; }
+.product .summary .quiet { color: #75552e; font-weight: 500; }
+.product .metrics.four {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+  background: var(--mist);
+}
+.product .amount {
+  font-size: clamp(19px, 5.6vw, 25px);
+  font-weight: 600;
+  letter-spacing: -.5px;
+  line-height: 1.25;
+}
+@media (max-width: 365px) {
+  .product { --edge: 18px; }
+  .product .choice { padding: 0 4px; font-size: 14px; }
+  .product .entry, .product .summary { padding: 14px; }
+  .product .pair { gap: 6px; }
+  .product .secondary { font-size: 12px; }
+}

@@ -1,37 +1,25 @@
-export function formatNullableNum(val: number | null | undefined, suffix = '', digits = 0): string {
-  if (val === null || val === undefined || Number.isNaN(val)) return '—'
-  return `${val.toFixed(digits)}${suffix}`
-}
-
-export function formatBatteryPct(val: number | null | undefined): string {
-  if (val === null || val === undefined || Number.isNaN(val)) return '—'
-  return `${Math.round(val)}%`
-}
-
-export function formatDurationMin(totalMin: number): string {
-  if (!Number.isFinite(totalMin) || totalMin < 0) return '—'
-  const h = Math.floor(totalMin / 60)
-  const m = Math.round(totalMin % 60)
-  if (h <= 0) return `${m} 分钟`
-  if (m === 0) return `${h} 小时`
-  return `${h} 小时 ${m} 分`
-}
-
-export function formatClock(ts: number): string {
-  const d = new Date(ts)
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  const ss = String(d.getSeconds()).padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-}
-
-export function formatShortDateTime(iso: string | null | undefined): string {
-  if (!iso) return '尚未获取'
-  return iso.replace('T', ' ').slice(5, 16)
-}
-
-export function maskText(text: string, privacyMode: boolean, fallback = '已隐藏位置'): string {
-  if (!privacyMode) return text
-  if (text.includes('超充') || text.includes('服务区')) return text
-  return fallback
-}
+export const DAY = 86400000
+export const dayStart = (ts: number) => Math.floor((ts + 28800000) / DAY) * DAY - 28800000
+export const date = (ts: number) =>
+  Number.isFinite(ts) ? new Date(ts + 28800000).toISOString().slice(0, 10) : '—'
+export const clock = (ts: number, seconds = false) =>
+  Number.isFinite(ts) ? new Date(ts + 28800000).toISOString().slice(11, seconds ? 19 : 16) : '—'
+export const stamp = (ts: number) => (Number.isFinite(ts) ? date(ts).slice(5) + ' ' + clock(ts) : '—')
+export const num = (n: number, unit = '', digits = 0) =>
+  Number.isFinite(n) ? n.toFixed(digits) + unit : '—'
+export const duration = (m: number) =>
+  !Number.isFinite(m) || m < 0
+    ? '—'
+    : Math.round(m) < 60
+      ? Math.round(m) + ' 分钟'
+      : Math.floor(Math.round(m) / 60) +
+        ' 小时' +
+        (Math.round(m) % 60 ? ' ' + (Math.round(m) % 60) + ' 分' : '')
+export const minutes = (s: { startTs: number; endTs: number }) => (s.endTs - s.startTs) / 60000
+export const timeSpan = (s: { startTs: number; endTs: number }) =>
+  clock(s.startTs) +
+  ' – ' +
+  (date(s.endTs) === date(s.startTs) ? '' : date(s.endTs).slice(5) + ' ') +
+  clock(s.endTs)
+export const place = (v: string, privacy: boolean, alt: string) => (privacy ? alt : v || '—')
+export const pct = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0)

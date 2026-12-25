@@ -1,17 +1,19 @@
 {
   "pages": [
     {
-      "path": "pages/index/index",
+      "path": "pages/tesla/home",
       "style": {
-        "navigationBarTitleText": "Leiko · 连接检查"
+        "navigationBarTitleText": "车况",
+        "enablePullDownRefresh": true,
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#f6f7f9",
+        "backgroundColor": "#f6f7f9"
       }
     },
     {
-      "path": "pages/tesla/home",
+      "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "Apptsl · 车况",
-        "navigationBarBackgroundColor": "#06070a",
-        "backgroundColor": "#06070a"
+        "navigationBarTitleText": "Leiko · 连接检查"
       }
     },
     {
@@ -30,17 +32,19 @@
         {
           "path": "list",
           "style": {
-            "navigationBarTitleText": "Apptsl · 行程",
-            "navigationBarBackgroundColor": "#06070a",
-            "backgroundColor": "#06070a"
+            "navigationBarTitleText": "行程",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
           }
         },
         {
           "path": "replay",
           "style": {
-            "navigationBarTitleText": "Apptsl · 轨迹回放",
-            "navigationBarBackgroundColor": "#06070a",
-            "backgroundColor": "#06070a"
+            "navigationBarTitleText": "轨迹回放",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
           }
         }
       ]
@@ -51,17 +55,19 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "Apptsl · 电量",
-            "navigationBarBackgroundColor": "#06070a",
-            "backgroundColor": "#06070a"
+            "navigationBarTitleText": "电量",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
           }
         },
         {
           "path": "charge-detail",
           "style": {
-            "navigationBarTitleText": "Apptsl · 充电曲线",
-            "navigationBarBackgroundColor": "#06070a",
-            "backgroundColor": "#06070a"
+            "navigationBarTitleText": "充电曲线",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
           }
         }
       ]

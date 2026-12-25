@@ -1,6 +1,6 @@
 <template>
 <view class="wrap">
- <view class="top"><text>LEIKO   /   APPTSL</text><text class="tag">开发环境</text></view>
+ <template v-if="dev"><view class="top"><text>LEIKO   /   APPTSL</text><text class="tag">开发环境</text></view>
  <view class="title">连接检查</view>
  <view class="sub">Leiko · Apptsl</view>
  <view class="panel"><view v-for="(label,i) in labels" :key="label" class="row"><text>{{label}}</text><text :class="state[i]==='正常'?'ok':'wait'">{{state[i]}}</text></view></view>
@@ -10,18 +10,19 @@
  <input v-model="code" password placeholder="联调码（仅测试业务接口时需要）" />
  <button @click="connect">验证联调</button>
  <view class="note">{{ result }}</view>
- <view class="tesla-entry">
+ </template><view v-if="!dev" class="title">连接检查</view><view v-if="!dev" class="note">{{state[0]}}</view><button v-if="!dev" @click="check">重新检测</button><view class="tesla-entry">
   <view class="tesla-entry-head">
    <text class="tesla-entry-tag">APPTSL · TESLA STUDIO</text>
-   <text class="tesla-entry-badge">4-Tab 液态玻璃版</text>
+   <text class="tesla-entry-badge">小特助手</text>
   </view>
-  <view class="tesla-entry-desc">进入车辆 3D 展台、OTA 记录、多行程虚拟合并动态轨迹与电量大数据分析。</view>
+  <view class="tesla-entry-desc">查看车况、行程与充电记录。</view>
   <button class="tesla-entry-btn" @click="enterTeslaApp">进入 Apptsl 车辆应用 →</button>
  </view>
 </view></template>
 <script setup lang="ts">
 import {ref} from 'vue'
 import {request, setDevCode} from '../../api/client'
+const dev=import.meta.env.DEV
 const labels=['Go 接口','PostgreSQL 数据库','应用公钥','Tesla Fleet API']
 const state=ref(['待联调','待联调','待联调','未注册'])
 const build=ref('—')
@@ -49,7 +50,7 @@ function check(){
   state.value[1]=d.database?'正常':'异常'
   build.value=d.build||'未标记'
  }).catch(e=>{state.value[0]=e.message;state.value[1]='未检测'})
- request('/.well-known/appspecific/com.tesla.3p.public-key.pem').then(k=>{
+ if(dev)request('/.well-known/appspecific/com.tesla.3p.public-key.pem').then(k=>{
   state.value[2]=String(k).startsWith('-----BEGIN PUBLIC KEY')?'正常':'异常'
  }).catch(()=>{state.value[2]='请求失败'})
 }

@@ -12,6 +12,10 @@
 - [连接检查页](web/src/pages/index/index.vue)可从登录页进入，用于验证 [Go 服务](backend/main.go)及数据库连接。开发模式下还会检查公钥文件标头。
 - 前端数据源（`web/src/services/source.ts`）选择模拟数据或 HTTP 接口。
 
+## 车辆模型署名
+
+[2024 Tesla Model 3](https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0) 由 [RBLXSupercars](https://sketchfab.com/RBLXSupercars) 制作，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。项目使用压缩版 GLB，在渲染时调整车辆朝向、车漆与灯光。
+
 ## 隐私与项目说明
 
 示例和问题报告请使用模拟数据。提交前请移除车辆识别码、位置、行程轨迹、授权令牌和私钥。不要把服务端凭据写进网页或小程序代码。

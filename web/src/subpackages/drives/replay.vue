@@ -1,712 +1,293 @@
 <template>
-  <view class="apple-page">
-    <view class="apple-shell-wide">
-      <!-- Header -->
-      <view class="replay-head">
-        <view class="back-btn glass-pill" @click="goBack"><text>← 返回</text></view>
-        <view class="head-meta">
-          <view class="head-badges">
-            <text v-if="trip.isMerged" class="merged-pill">虚拟合并 · {{ trip.driveCount }} 段 · 不改库</text>
-            <text class="date-pill tabular-num">{{ trip.dateRangeLabel }}</text>
-          </view>
-          <text class="trip-title">{{ trip.title }}</text>
-        </view>
-      </view>
-
-      <!-- Live Glass Telemetry HUD -->
-      <view v-if="currentPoint" class="hud-card glass-card glass-card-gold">
-        <view class="hud-cell">
-          <text class="hud-val tabular-num" :style="{ color: currentSpeedColor }">
-            {{ currentPoint.speedKmh }}
-          </text>
-          <text class="hud-lbl">车速 km/h</text>
-        </view>
-        <view class="hud-cell">
-          <text
-            class="hud-val tabular-num"
-            :class="currentPoint.powerKw < 0 ? 'regen-text' : 'blue-text'"
+  <view class="product"
+    ><view class="body">
+      <view class="pair"
+        ><view class="action" @click="back">返回</view
+        ><text class="quiet">{{
+          state.privacyMode ? '隐私模式' : segments.length > 1 ? '临时合并回放' : '行程回放'
+        }}</text></view
+      >
+      <Feedback :status="r" @retry="refresh" />
+      <template v-if="segments.length">
+        <view class="pair"
+          ><text>{{ segments.length }} 段 · {{ duration(totalMin) }}</text
+          ><text>{{ num(stats.distanceKm, ' km', 1) }}　{{ num(stats.whKm, ' Wh/km') }}</text></view
+        >
+        <template v-if="point">
+          <view class="metrics four summary"
+            ><view v-for="m in readings" :key="m[0]" class="metric"
+              ><view class="value">{{ m[1] }}</view
+              ><view class="quiet">{{ m[0] }}</view></view
+            ></view
           >
-            {{ currentPoint.powerKw > 0 ? '+' : '' }}{{ currentPoint.powerKw }}
-          </text>
-          <text class="hud-lbl">{{ currentPoint.powerKw < 0 ? '动能回收 kW' : '输出功率 kW' }}</text>
-        </view>
-        <view class="hud-cell">
-          <text class="hud-val gold-text tabular-num">{{ Math.round(currentPoint.batteryLevel) }}%</text>
-          <text class="hud-lbl">实时电量</text>
-        </view>
-        <view class="hud-cell">
-          <text class="hud-val tabular-num">{{ currentPoint.elevationM }}m</text>
-          <text class="hud-lbl">海拔 · 第 {{ currentPoint.segmentIndex + 1 }}/{{ trip.driveCount }} 段</text>
-        </view>
-      </view>
-
-      <!-- Interactive Map Stage -->
-      <RouteMap
-        :points="trip.points"
-        :waypoints="trip.waypoints"
-        :current-index="playIdx"
-        :color-mode="colorMode"
-        :follow-car="followCar"
-        :segment-breaks="trip.segmentBreaks"
-        @waypoint-click="onWaypointClick"
-      />
-
-      <!-- Active Charge Stop Toast Overlay -->
-      <view v-if="activeWaypoint" class="wp-banner glass-card glass-card-gold">
-        <view class="wp-body">
-          <text class="wp-title">
-            {{ activeWaypoint.kind === 'charge_stop' ? '⚡ 中途充电驿站 · ' : '● 节点 · ' }}{{ activeWaypoint.title }}
-          </text>
-          <text class="wp-sub">{{ activeWaypoint.subtitle }}</text>
-        </view>
-        <view class="wp-actions">
-          <view
-            v-if="activeWaypoint.chargeSessionId"
-            class="glass-pill glass-pill-blue"
-            @click="openChargeDetail(activeWaypoint.chargeSessionId)"
-          >
-            <text>看充电曲线 →</text>
-          </view>
-          <view class="glass-pill" @click="activeWaypoint = null"><text>关闭</text></view>
-        </view>
-      </view>
-
-      <!-- Color Mode & Legend -->
-      <view class="mode-bar glass-card">
-        <view class="glass-segment">
-          <view
-            v-for="m in colorModes"
-            :key="m.id"
-            class="glass-segment-item"
-            :class="{ active: colorMode === m.id }"
-            @click="colorMode = m.id"
-          >
-            <text>{{ m.label }}</text>
-          </view>
-        </view>
-        <view class="legend-strip">
-          <view v-for="l in activeLegend" :key="l.label" class="lg-item">
-            <view class="lg-swatch" :style="{ background: l.color }" />
-            <text class="lg-txt">{{ l.label }}</text>
-          </view>
-        </view>
-      </view>
-
-      <!-- Dynamic Playback Console -->
-      <view class="player-card glass-card glass-card-blue">
-        <view class="player-top">
-          <text class="player-time tabular-num">
-            {{ currentPoint ? formatClock(currentPoint.ts) : '—' }} · 已行 {{ currentPoint?.cumulativeDistKm ?? 0 }} km
-          </text>
-          <text class="player-progress tabular-num">{{ playIdx + 1 }} / {{ trip.points.length }}</text>
-        </view>
-
-        <slider
-          class="player-slider"
-          :min="0"
-          :max="Math.max(0, trip.points.length - 1)"
-          :value="playIdx"
-          activeColor="#d9b87c"
-          backgroundColor="rgba(255,255,255,0.14)"
-          block-size="18"
-          block-color="#63b3ff"
-          @changing="onScrub"
-          @change="onScrub"
-        />
-
-        <view class="controls-row">
-          <view class="play-btn" @click="togglePlay">
-            <text class="play-glyph">{{ isPlaying ? '❚❚ 暂停' : '▶ 动态回放' }}</text>
-          </view>
-          <view class="speed-pills">
+          <RouteMap
+            v-if="!state.privacyMode && trip.mapPoints.length"
+            :points="preview.track"
+            :segment-breaks="trip.mapBreaks"
+            :waypoints="trip.waypoints"
+            :current-index="mapIndex"
+            :marker="marker"
+            :follow-car="follow"
+            :color-mode="mode"
+            @waypoint-click="jump"
+          />
+          <view v-else class="notice">{{ state.privacyMode ? '已隐藏地图和位置' : '暂无定位数据' }}</view>
+          <view class="pair" v-if="!state.privacyMode && trip.mapPoints.length">
             <view
-              v-for="sp in playbackSpeeds"
-              :key="sp"
-              class="sp-btn"
-              :class="{ active: playbackSpeed === sp }"
-              @click="playbackSpeed = sp"
+              v-for="m in modes"
+              :key="m.id"
+              class="action"
+              :class="{ quiet: mode !== m.id }"
+              @click="mode = m.id"
+              >{{ m.label }}</view
             >
-              <text class="tabular-num">{{ sp }}x</text>
+            <view class="action" :class="{ quiet: !follow }" @click="follow = !follow">{{
+              follow ? '跟随中' : '跟随'
+            }}</view>
+          </view>
+          <view class="pair entry"
+            ><text>{{ clock(marker?.ts ?? point.ts, true) }}</text
+            ><text class="quiet">第 {{ point.segment + 1 }} 段</text
+            ><text>{{ num(point.batteryLevel, '%') }}</text></view
+          >
+          <slider
+            v-if="preview.km > 0"
+            :value="progress"
+            :max="10000"
+            :block-size="16"
+            activeColor="#2563b3"
+            backgroundColor="#dce4ee"
+            @changing="slide"
+            @change="slide"
+          />
+          <view class="pair speeds" v-if="preview.km > 0"
+            ><view class="primary" @click="play">{{ playing ? '暂停' : '播放' }}</view
+            >
+            <view class="rate" @click="menu = !menu">倍速　{{ rate }}×</view>
+            <view v-if="menu" class="rates">
+              <view v-for="n in speeds" :key="n" class="speed" :class="{ gold: n === rate }"
+                @click="speed(n)">{{ n }}×</view>
             </view>
           </view>
-          <view class="follow-btn" :class="{ active: followCar }" @click="followCar = !followCar">
-            <text>{{ followCar ? '跟随中' : '全局' }}</text>
+          <TelemetryChart
+            :series="series"
+            :labels="labels"
+            :axis="axis"
+            :breaks="trip.breaks"
+            :active-index="index"
+            :replay-cursor="true"
+            left-unit="km/h · kW"
+            right-unit="%"
+            @select-index="seek"
+          />
+        </template>
+        <view v-else class="notice">暂无轨迹采样</view>
+        <view class="pair entry quiet" v-if="segments.length > 1">
+          <text>总跨度 {{ duration(span) }}</text
+          ><text>累计耗电 {{ num(energy, ' kWh', 2) }}</text>
+        </view>
+        <view class="section">行程明细</view>
+        <view v-for="d in trip.segments" :key="d.id" class="entry">
+          <view @click="seek(d.first)">
+            <view
+              >{{ place(d.startAddress, state.privacyMode, '起点') }} 至
+              {{ place(d.endAddress, state.privacyMode, '终点') }}</view
+            >
+            <view class="secondary"
+              >{{ date(d.startTs) }}　{{ timeSpan(d) }} · {{ duration(minutes(d)) }}</view
+            >
+            <view class="secondary"
+              >{{ num(d.distanceKm, ' km', 1) }}　{{ num(d.energyUsedKwh, ' kWh', 2) }}　最高
+              {{ num(d.maxSpeedKmh, ' km/h') }}</view
+            >
+            <view class="secondary"
+              >电量 {{ num(d.startBattery, '%') }} 至 {{ num(d.endBattery, '%') }}
+              <text v-if="d.first < 0">　暂无轨迹</text></view
+            >
           </view>
+          <view v-if="d.charge" class="action" @click="charge(d.charge)">查看关联充电</view>
         </view>
-      </view>
-
-      <!-- Synchronized Telemetry Curve (Tap/Drag jumps car on map!) -->
-      <view class="section-heading">
-        <text class="section-title">速度 / 功率 / 电量同步遥测曲线</text>
-        <text class="section-sub">滑动曲线实时定位地图车辆</text>
-      </view>
-      <view class="chart-card glass-card">
-        <TelemetryChart
-          :labels="chartLabels"
-          :series="chartSeries"
-          :height="196"
-          left-unit="km/h · kW"
-          right-unit="SOC %"
-          :active-index="playIdx"
-          @select-index="onChartSelect"
-        />
-      </view>
-
-      <!-- Merged Trip KPI Summary -->
-      <view class="section-heading">
-        <text class="section-title">{{ trip.isMerged ? '虚拟合并行程总览' : '单段行程汇总' }}</text>
-        <text class="section-sub">纯驾驶 vs 含充电总耗时</text>
-      </view>
-      <view class="summary-grid glass-card">
-        <view class="sum-cell">
-          <text class="sum-lbl">总行驶里程</text>
-          <text class="sum-val gold-text tabular-num">{{ trip.totalDistanceKm }} km</text>
-        </view>
-        <view class="sum-cell">
-          <text class="sum-lbl">纯驾驶 / 总跨度</text>
-          <text class="sum-val tabular-num">
-            {{ formatDurationMin(trip.drivingDurationMin) }} / {{ formatDurationMin(trip.totalElapsedMin) }}
-          </text>
-        </view>
-        <view class="sum-cell">
-          <text class="sum-lbl">综合电耗</text>
-          <text class="sum-val blue-text tabular-num">{{ trip.avgEfficiencyWhKm }} Wh/km</text>
-        </view>
-        <view class="sum-cell">
-          <text class="sum-lbl">累计耗电 / 中途补能</text>
-          <text class="sum-val tabular-num">
-            -{{ trip.totalEnergyUsedKwh }} / +{{ trip.totalEnergyAddedKwh }} kWh
-          </text>
-        </view>
-        <view class="sum-cell">
-          <text class="sum-lbl">均速 / 极速</text>
-          <text class="sum-val tabular-num">{{ trip.avgMovingSpeedKmh }} / {{ trip.maxSpeedKmh }} km/h</text>
-        </view>
-        <view class="sum-cell">
-          <text class="sum-lbl">累计爬升 / 下降</text>
-          <text class="sum-val tabular-num">+{{ trip.ascentM }}m / -{{ trip.descentM }}m</text>
-        </view>
-      </view>
-
-      <!-- Waypoints & Mid-Trip Charging Stops Timeline -->
-      <view class="section-heading">
-        <text class="section-title">行程节点与中途充电驿站</text>
-        <text class="section-sub">点击节点快速定位</text>
-      </view>
-      <view class="wp-list glass-card">
-        <view
-          v-for="wp in trip.waypoints"
-          :key="wp.id"
-          class="wp-row"
-          @click="jumpToWaypoint(wp)"
-        >
-          <view class="wp-badge" :class="'wp-' + wp.kind">
-            <text>{{ wp.kind === 'charge_stop' ? '⚡' : wp.kind === 'start' ? '起' : wp.kind === 'end' ? '终' : '停' }}</text>
-          </view>
-          <view class="wp-text">
-            <text class="wp-name">{{ wp.title }}</text>
-            <text class="wp-desc">{{ wp.subtitle }}</text>
-          </view>
-          <text
-            v-if="wp.chargeSessionId"
-            class="wp-link"
-            @click.stop="openChargeDetail(wp.chargeSessionId)"
-          >
-            充电详情 →
-          </text>
-        </view>
-      </view>
-    </view>
-  </view>
+      </template></view
+    ></view
+  >
 </template>
-
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import RouteMap from '../../components/RouteMap.vue'
-import TelemetryChart, { type ChartSeries } from '../../components/TelemetryChart.vue'
-import { useApptslStore } from '../../services/store'
-import { formatClock, formatDurationMin } from '../../utils/format'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
+import { onHide } from '@dcloudio/uni-app'
+import { useReplay, useApptslStore } from '../../services/store'
+import { totals } from '../../services/stats'
+import { clock, num, minutes, duration, date, timeSpan, place } from '../../utils/format'
 import {
-  getTrackColor,
   mergeDrivesVirtually,
-  type MergedWaypoint,
+  distancePreview,
+  advance,
+  type MergedTrackPoint,
   type TrackColorMode,
+  type MergedWaypoint,
 } from '../../utils/routeMerge'
-
-const store = useApptslStore()
-
-const selectedDrives = computed(() => {
-  const ids = new Set(store.state.selectedDriveIds)
-  const matched = store.drives.filter((d) => ids.has(d.id))
-  return matched.length ? matched : [store.drives[0]]
-})
-
-const trip = computed(() =>
-  mergeDrivesVirtually(selectedDrives.value, store.chargingSessions),
+import RouteMap from '../../components/RouteMap.vue'
+import TelemetryChart from '../../components/TelemetryChart.vue'
+import Feedback from '../../components/Feedback.vue'
+const { state, setSelectedCharge } = useApptslStore(),
+  { r, refresh } = useReplay()
+const segments = computed(() => r.data || []),
+  trip = computed(() => mergeDrivesVirtually(segments.value))
+const preview = computed(() => distancePreview(trip.value))
+const stats = computed(() => totals(segments.value)),
+  totalMin = computed(() => segments.value.reduce((n, s) => n + minutes(s), 0))
+const span = computed(
+  () => (segments.value[segments.value.length - 1].endTs - segments.value[0].startTs) / 60000,
 )
-
-const playIdx = ref(0)
-const isPlaying = ref(false)
-const playbackSpeed = ref(5)
-const followCar = ref(false)
-const colorMode = ref<TrackColorMode>('speed')
-const activeWaypoint = ref<MergedWaypoint | null>(null)
-
-const playbackSpeeds = [1, 2, 5, 10, 30]
-const colorModes: Array<{ id: TrackColorMode; label: string }> = [
-  { id: 'speed', label: '速度热力' },
-  { id: 'power', label: '功率/回收' },
-  { id: 'elevation', label: '海拔起伏' },
-]
-
-const activeLegend = computed(() => {
-  if (colorMode.value === 'speed') {
-    return [
-      { color: '#f25f5c', label: '<30 拥堵' },
-      { color: '#e5a94c', label: '30-60 城市' },
-      { color: '#dfc08b', label: '60-90 快速' },
-      { color: '#38bdf8', label: '90-115 高速' },
-      { color: '#8b7cf6', label: '115+ 极速' },
-    ]
-  }
-  if (colorMode.value === 'power') {
-    return [
-      { color: '#34d399', label: '动能回收' },
-      { color: '#63b3ff', label: '滑行低耗' },
-      { color: '#dfc08b', label: '巡航输出' },
-      { color: '#f25f5c', label: '大功率加速' },
-    ]
-  }
+const energy = computed(() =>
+  segments.value.every((s) => Number.isFinite(s.energyUsedKwh))
+    ? segments.value.reduce((n, s) => n + s.energyUsedKwh, 0)
+    : null,
+)
+const index = ref(0),
+  cursor = ref(0),
+  rate = ref(1),
+  menu = ref(false),
+  marker = ref<MergedTrackPoint>(),
+  playing = ref(false),
+  follow = ref(false),
+  mode = ref<TrackColorMode>('speed')
+const REPLAY_BASE_DURATION_MS = 10000
+const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2],
+  modes = [
+    { id: 'speed', label: '速度' },
+    { id: 'power', label: '功率' },
+    { id: 'elevation', label: '海拔' },
+  ] as const
+const point = computed(() => trip.value.points[index.value]),
+  mapIndex = computed(() => preview.value.byIndex.get(index.value) ?? -1)
+const progress = computed(() => Math.round(cursor.value * 10000))
+const readings = computed(() => {
+  const p = point.value
   return [
-    { color: '#38bdf8', label: '<20m' },
-    { color: '#34d399', label: '20-80m' },
-    { color: '#dfc08b', label: '80-180m' },
-    { color: '#c084fc', label: '180m+' },
+    ['车速 km/h', num(p.speedKmh)],
+    [p.powerKw < 0 ? '回收 kW' : '功率 kW', num(p.powerKw, '', 1)],
+    ['海拔 m', num(p.elevationM)],
+    ['该段 km', num(segments.value[p.segment].distanceKm, '', 1)],
   ]
 })
-
-const currentPoint = computed(() => trip.value.points[playIdx.value] || null)
-const currentSpeedColor = computed(() =>
-  currentPoint.value ? getTrackColor(currentPoint.value, 'speed') : '#e4c68e',
-)
-
-const chartLabels = computed(() => trip.value.points.map((p) => formatClock(p.ts).slice(0, 5)))
-const chartSeries = computed<ChartSeries[]>(() => [
+const axis = computed(() => trip.value.points.map((p) => p.elapsed)),
+  labels = computed(() => trip.value.points.map((p) => clock(p.ts)))
+const series = computed(() => [
   {
-    name: '车速',
-    type: 'line',
-    color: '#38bdf8',
-    unit: ' km/h',
-    yAxisIndex: 0,
-    area: true,
+    name: '速度',
     data: trip.value.points.map((p) => p.speedKmh),
+    type: 'line' as const,
+    color: '#2563b3',
+    unit: ' km/h',
   },
   {
     name: '功率',
-    type: 'line',
-    color: '#34d399',
-    unit: ' kW',
-    yAxisIndex: 0,
+    type: 'line' as const,
     data: trip.value.points.map((p) => p.powerKw),
+    color: '#425263',
+    unit: ' kW',
+    dashed: true,
   },
   {
     name: '电量',
-    type: 'line',
-    color: '#e4c68e',
-    unit: '%',
-    yAxisIndex: 1,
-    dashed: true,
+    type: 'line' as const,
     data: trip.value.points.map((p) => p.batteryLevel),
+    color: '#986e30',
+    unit: '%',
+    yAxisIndex: 1 as const,
+    dashed: true,
   },
 ])
-
-let timer: any = null
-
-function stopPlayback() {
-  isPlaying.value = false
-  if (timer) {
-    clearInterval(timer)
-    timer = null
+let timer: ReturnType<typeof setInterval>,
+  last = 0
+function stop() {
+  clearInterval(timer)
+  playing.value = false
+}
+function set(fraction: number) {
+  cursor.value = Math.min(1, Math.max(0, fraction))
+  const pos = preview.value.locate(cursor.value)
+  index.value = pos.index
+  marker.value = pos.marker
+}
+function tick() {
+  const now = Date.now()
+  const delta = Math.max(0, now - last)
+  last = now
+  set(advance(cursor.value, delta / REPLAY_BASE_DURATION_MS, rate.value, 1))
+  if (cursor.value >= 1 - 1e-10) {
+    if (cursor.value < 1) set(1)
+    stop()
   }
 }
-
-function togglePlay() {
-  if (isPlaying.value) {
-    stopPlayback()
-    return
+function play() {
+  menu.value = false
+  if (playing.value) {
+    tick()
+    return stop()
   }
-  if (playIdx.value >= trip.value.points.length - 1) {
-    playIdx.value = 0
-  }
-  isPlaying.value = true
-  timer = setInterval(() => {
-    const step = playbackSpeed.value >= 10 ? 2 : 1
-    const next = Math.min(trip.value.points.length - 1, playIdx.value + step)
-    // Check if we crossed a charge waypoint
-    const hitWp = trip.value.waypoints.find(
-      (w) => w.kind === 'charge_stop' && w.afterPointIndex > playIdx.value && w.afterPointIndex <= next,
-    )
-    if (hitWp) {
-      activeWaypoint.value = hitWp
-    }
-    playIdx.value = next
-    if (next >= trip.value.points.length - 1) {
-      stopPlayback()
-    }
-  }, Math.max(30, Math.round(240 / Math.min(10, playbackSpeed.value))))
+  if (!preview.value.km) return
+  if (cursor.value >= 1) set(0)
+  playing.value = true
+  last = Date.now()
+  let interval = 33
+  // #ifdef MP-WEIXIN
+  interval = 80
+  // #endif
+  timer = setInterval(tick, interval)
 }
-
-function onScrub(e: any) {
-  stopPlayback()
-  playIdx.value = Number(e?.detail?.value || 0)
+function speed(n: number) {
+  if (playing.value) tick()
+  menu.value = false
+  rate.value = n
 }
-
-function onChartSelect(idx: number) {
-  stopPlayback()
-  playIdx.value = Math.max(0, Math.min(trip.value.points.length - 1, idx))
+function slide(e: any) {
+  stop()
+  set(e.detail.value / 10000)
 }
-
-function onWaypointClick(wp: MergedWaypoint) {
-  activeWaypoint.value = wp
-  playIdx.value = wp.afterPointIndex
+function seek(i: number) {
+  if (!trip.value.points[i]) return
+  stop()
+  index.value = i
+  marker.value = undefined
+  cursor.value = preview.value.distances[i] / (preview.value.km || 1)
 }
-
-function jumpToWaypoint(wp: MergedWaypoint) {
-  stopPlayback()
-  playIdx.value = wp.afterPointIndex
-  activeWaypoint.value = wp
+function jump(w: MergedWaypoint) {
+  seek(w.index)
 }
-
-function openChargeDetail(chargeId: string) {
-  store.setSelectedCharge(chargeId)
+function charge(id: string) {
+  stop()
+  setSelectedCharge(id)
   uni.navigateTo({ url: '/subpackages/energy/charge-detail' })
 }
-
-function goBack() {
-  stopPlayback()
-  uni.navigateBack({
-    fail() {
-      uni.redirectTo({ url: '/subpackages/drives/list' })
-    },
-  })
+function back() {
+  uni.navigateBack({ fail: () => uni.redirectTo({ url: '/subpackages/drives/list' }) })
 }
-
-onBeforeUnmount(stopPlayback)
+watch(segments, () => {
+  stop()
+  menu.value = false
+  marker.value = undefined
+  if (preview.value.km) set(0)
+  else {
+    cursor.value = 0
+    index.value = trip.value.mapPoints[0]?.index ?? 0
+  }
+}, { immediate: true })
+// #ifdef H5
+function visibility() {
+  if (document.hidden) stop()
+}
+document.addEventListener('visibilitychange', visibility)
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibility))
+// #endif
+onHide(stop)
+onBeforeUnmount(stop)
 </script>
-
 <style scoped>
-.replay-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.back-btn {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.head-meta {
-  flex: 1;
-}
-
-.head-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.merged-pill {
-  font-size: 10px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(201, 164, 106, 0.24);
-  border: 1px solid rgba(201, 164, 106, 0.42);
-  color: #edd29e;
-  font-weight: 600;
-}
-
-.date-pill {
-  font-size: 11px;
-  color: #8b99b0;
-}
-
-.trip-title {
-  display: block;
-  font-size: 17px;
-  font-weight: 700;
-  color: #f6f2e8;
-}
-
-.hud-card {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 12px 10px;
-  margin-bottom: 12px;
-}
-
-.hud-cell {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hud-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: #f4f6fa;
-}
-
-.hud-lbl {
-  font-size: 10px;
-  color: #8c99af;
-}
-
-.regen-text {
-  color: #34d399;
-}
-
-.wp-banner {
-  margin-top: 10px;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.wp-body {
-  flex: 1;
-  min-width: 180px;
-}
-
-.wp-title {
-  display: block;
-  font-size: 13px;
-  font-weight: 700;
-  color: #f6e7c8;
-}
-
-.wp-sub {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  color: #b4c2d8;
-}
-
-.wp-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.mode-bar {
-  margin-top: 12px;
-  padding: 10px 12px;
-}
-
-.legend-strip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.lg-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.lg-swatch {
-  width: 10px;
-  height: 4px;
-  border-radius: 2px;
-}
-
-.lg-txt {
-  font-size: 10px;
-  color: #9ba8bd;
-}
-
-.player-card {
-  margin-top: 12px;
-  padding: 14px 16px;
-}
-
-.player-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-}
-
-.player-time {
-  color: #e6d1a4;
-  font-weight: 600;
-}
-
-.player-progress {
-  color: #8ea3c4;
-}
-
-.player-slider {
-  margin: 8px 0 10px;
-}
-
-.controls-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.play-btn {
-  padding: 8px 16px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #d9b87c 0%, #b58d50 100%);
-  color: #090b10;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.speed-pills {
-  display: flex;
-  gap: 4px;
-}
-
-.sp-btn {
-  padding: 5px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #9ba8bd;
-}
-
-.sp-btn.active {
-  background: rgba(47, 124, 246, 0.34);
-  border: 1px solid rgba(99, 179, 255, 0.45);
-  color: #eaf3ff;
-  font-weight: 600;
-}
-
-.follow-btn {
-  padding: 6px 12px;
-  border-radius: 12px;
-  font-size: 11px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #a6b4ca;
-}
-
-.follow-btn.active {
-  background: rgba(201, 164, 106, 0.25);
-  border: 1px solid rgba(201, 164, 106, 0.45);
-  color: #f3dfb8;
-}
-
-.chart-card {
-  padding: 14px 12px;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  padding: 16px;
-}
-
-.sum-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sum-lbl {
-  font-size: 11px;
-  color: #8896ac;
-}
-
-.sum-val {
-  font-size: 14px;
-  font-weight: 700;
-  color: #f3f6fb;
-}
-
-.wp-list {
-  padding: 6px 14px;
-}
-
-.wp-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.wp-row:last-child {
-  border-bottom: none;
-}
-
-.wp-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.wp-start {
-  background: rgba(52, 211, 153, 0.2);
-  color: #6ee7b7;
-}
-
-.wp-end {
-  background: rgba(47, 124, 246, 0.24);
-  color: #8cc5ff;
-}
-
-.wp-charge_stop {
-  background: rgba(201, 164, 106, 0.26);
-  color: #efd49d;
-}
-
-.wp-rest_stop {
-  background: rgba(255, 255, 255, 0.08);
-  color: #aeb9cc;
-}
-
-.wp-text {
-  flex: 1;
-}
-
-.wp-name {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: #f0f4fa;
-}
-
-.wp-desc {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: #8c99af;
-}
-
-.wp-link {
-  font-size: 11px;
-  color: #7cc0ff;
-  flex-shrink: 0;
-}
+.product .summary .quiet { color: #526984; }
+.product .pair.speeds { position: relative; margin-bottom: 16px; padding: 4px; background: #e7edf4; border-radius: 17px; }
+.rate, .speed { text-align: center; font-size: 14px; line-height: 44px; cursor: pointer; }
+.rate { padding: 0 18px; color: #36587c; }
+.rates { position: absolute; z-index: 3; right: 0; bottom: 52px; display: grid; grid-template-columns: repeat(2,76px); border-radius: 14px; box-shadow: var(--lift); background: white; }
+.speed.gold { border-radius: 12px; background: var(--sun); font-weight: 600; }
 </style>

@@ -6,18 +6,15 @@ export type VehicleScenarioId =
   | 'charging_dc'
   | 'charging_ac'
   | 'asleep'
+  | 'offline'
   | 'network_error'
   | 'no_data'
 
 export type VehicleModelCode = 'model3_highland' | 'modely' | 'model3' | 'models'
 
 export type PaintCode =
-  | 'solid_black'
-  | 'pearl_white'
-  | 'stealth_grey'
-  | 'ultra_red'
-  | 'deep_blue'
-  | 'quicksilver'
+  'solid_black' | 'pearl_white' | 'stealth_grey' | 'ultra_red' | 'deep_blue' | 'quicksilver'
+  | 'matte_black' | 'glacier_blue' | 'cream_white'
 
 export interface VehicleProfile {
   id: string
@@ -28,184 +25,125 @@ export interface VehicleProfile {
   paintName: string
   wheelName: string
   vinMasked: string
-  batteryCapacityKwh: number
-  ratedRangeNewKm: number
-  plateMasked: string
-}
-
-export interface TpmsReading {
-  fl: number | null
-  fr: number | null
-  rl: number | null
-  rr: number | null
-  updatedAt: string
+  batteryCapacityKwh: number | null
 }
 
 export interface VehicleSnapshot {
   vehicleId: string
-  state: VehicleStateKind
-  stateLabel: string
+  state: VehicleStateKind | null
+  collectedAt: number | null
+  stale: boolean
   batteryLevel: number | null
-  usableBatteryLevel: number | null
   ratedRangeKm: number | null
   estRangeKm: number | null
   chargeLimitSoc: number | null
-  isCharging: boolean
   chargeType: 'AC' | 'DC' | null
   chargePowerKw: number | null
   chargerVoltageV: number | null
   chargerCurrentA: number | null
-  chargerPhases: number | null
   timeToFullMin: number | null
   chargeAddedKwh: number | null
   speedKmh: number | null
   powerKw: number | null
-  shiftState: 'P' | 'D' | 'R' | 'N' | null
+  shiftState: 'P' | 'D' | 'N' | 'R' | null
   insideTempC: number | null
   outsideTempC: number | null
-  climateOn: boolean
-  batteryHeaterOn: boolean
-  locked: boolean
-  sentryMode: boolean
-  doorsOpen: boolean
-  frunkOpen: boolean
-  trunkOpen: boolean
-  windowsOpen: boolean
-  chargePortOpen: boolean
+  climateOn: boolean | null
+  batteryHeaterOn: boolean | null
+  locked: boolean | null
+  sentryMode: boolean | null
+  doorsOpen: boolean | null
+  windowsOpen: boolean | null
+  chargePortOpen: boolean | null
   odometerKm: number | null
-  softwareVersion: string
-  locationName: string
-  tpms: TpmsReading
-  collectedAt: string | null
-  dataStatus: 'ok' | 'stale_cache' | 'network_error' | 'no_data'
-  errorMessage?: string
-  isMock: boolean
-  todayDistanceKm: number
-  todayEfficiencyWhKm: number
+  softwareVersion: string | null
+  locationName: string | null
 }
-
-export interface OtaUpdateRecord {
+export interface Session {
   id: string
-  version: string
-  installedAt: string
-  odometerKm: number
-  daysOnPrevious: number
-  category: 'major' | 'feature' | 'fix'
-  highlights: string[]
+  vehicleId: string
+  startTs: number
+  endTs: number
+  startBattery: number | null
+  endBattery: number | null
 }
-
+export interface Drive extends Session {
+  startAddress: string | null
+  endAddress: string | null
+  distanceKm: number | null
+  energyUsedKwh: number | null
+  maxSpeedKmh: number | null
+  outsideTempC: number | null
+}
+export interface TripDetail extends Drive {
+  nextDriveId?: string
+  linkedChargeId?: string
+}
 export interface DrivePoint {
   ts: number
-  lat: number // WGS-84
-  lng: number // WGS-84
-  speedKmh: number
-  powerKw: number
-  batteryLevel: number
-  elevationM: number
+  lat: number | null
+  lng: number | null
+  speedKmh: number | null
+  powerKw: number | null
+  batteryLevel: number | null
+  elevationM: number | null
+  breakBefore?: boolean
 }
-
-export interface DriveRecord {
-  id: string
-  vehicleId: string
-  title: string
-  startedAt: string
-  endedAt: string
-  startTs: number
-  endTs: number
-  startAddress: string
-  endAddress: string
-  startGeofence?: string
-  endGeofence?: string
-  distanceKm: number
-  durationMin: number
-  startBattery: number
-  endBattery: number
-  energyUsedKwh: number
-  efficiencyWhKm: number
-  avgSpeedKmh: number
-  maxSpeedKmh: number
-  ascentM: number
-  descentM: number
-  outsideTempC: number
-  tags: string[]
-  points: DrivePoint[]
+export interface Charge extends Session {
+  chargeType: 'AC' | 'DC' | null
+  energyAddedKwh: number | null
 }
-
-export interface ChargeSample {
+export interface ChargeDetail extends Charge {
+  peakPowerKw: number | null
+  avgPowerKw: number | null
+}
+export interface Sample {
   ts: number
-  elapsedMin: number
-  soc: number
-  powerKw: number
-  voltageV: number
-  currentA: number
-  batteryTempC: number
-  heaterActive: boolean
-  chargeRateKmh: number
+  soc: number | null
+  powerKw: number | null
+  voltageV: number | null
+  currentA: number | null
+  heaterActive: boolean | null
+  breakBefore?: boolean
 }
-
-export interface ChargingSession {
-  id: string
-  vehicleId: string
-  chargeType: 'AC' | 'DC'
-  locationName: string
-  address: string
-  geofenceTag: '家充' | '特斯拉超充' | '第三方快充' | '目的地充'
-  lat: number // WGS-84
-  lng: number // WGS-84
-  startedAt: string
-  endedAt: string
-  startTs: number
-  endTs: number
-  durationMin: number
-  startBattery: number
-  endBattery: number
-  energyAddedKwh: number
-  energyUsedKwh: number
-  efficiencyPct: number
-  peakPowerKw: number
-  avgPowerKw: number
-  avgVoltageV: number
-  maxCurrentA: number
-  phases: number | null // AC only
-  costCny: number
-  unitPriceCny: number
-  tariffLabel: string
-  outsideTempC: number
-  samples: ChargeSample[]
+export interface DriveStats {
+  distanceKm: number | null
+  whKm: number | null
+  maxSpeedKmh: number | null
+  count: number
 }
-
-export interface MonthlyChargeSummary {
+export interface Month {
   month: string
-  homeAcKwh: number
-  superchargerDcKwh: number
-  thirdPartyDcKwh: number
-  totalCostCny: number
+  count: number
+  energyAddedKwh: number | null
+  durationMin: number
 }
-
-export interface BatteryHealthPoint {
-  date: string
-  odometerKm: number
-  usableCapacityKwh: number
-  maxRangeKm: number
-  degradationPct: number
+export interface Analysis {
+  health: { ts: number; odometerKm: number | null; capacityKwh: number | null; rangeKm: number | null }[]
+  soc: { label: string; minutes: number }[]
+  temperature: Bucket[]
+  speed: Bucket[]
 }
-
-export interface SocDistributionBin {
-  range: string
-  percent: number
-  isHealthy: boolean
-}
-
-export interface TempEfficiencyPoint {
-  tempC: number
-  whPerKm: number
-  rangeRatioPct: number
-  sampleDrives: number
-}
-
-export interface SpeedEfficiencyBucket {
+export interface Bucket {
   label: string
-  whPerKm: number
-  distanceKm: number
-  sharePct: number
+  whKm: number | null
+  distanceKm: number | null
+  count: number
+}
+export interface Page<T> {
+  items: T[]
+  nextCursor: string | null
+}
+export interface Source {
+  vehicles(): Promise<VehicleProfile[]>
+  snapshot(v: string, scenario: VehicleScenarioId): Promise<VehicleSnapshot | null>
+  drives(v: string, cursor?: string): Promise<Page<Drive>>
+  driveStats(v: string, days: 1 | 7): Promise<DriveStats>
+  drive(v: string, id: string): Promise<TripDetail>
+  track(v: string, id: string): Promise<DrivePoint[]>
+  charges(v: string, cursor?: string): Promise<Page<Charge>>
+  chargeStats(v: string): Promise<Month[]>
+  charge(v: string, id: string): Promise<ChargeDetail>
+  curve(v: string, id: string): Promise<Sample[]>
+  analysis(v: string): Promise<Analysis>
 }
