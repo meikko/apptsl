@@ -1,0 +1,310 @@
+{
+  "/api/v1/vehicles": [
+    {
+      "id": "veh-m3h-black",
+      "nickname": "曜黑焕新 3",
+      "modelName": "Model 3 焕新版 后轮驱动",
+      "modelCode": "model3_highland",
+      "paintCode": "solid_black",
+      "paintName": "星空黑",
+      "wheelName": "18\" 光子轮毂",
+      "vinMasked": "LRW3E7FA9RC***821",
+      "batteryCapacityKwh": 60
+    },
+    {
+      "id": "veh-my-blue",
+      "nickname": "深海蓝 Y",
+      "modelName": "Model Y 长续航全轮驱动",
+      "modelCode": "modely",
+      "paintCode": "deep_blue",
+      "paintName": "深海蓝",
+      "wheelName": "19\" 双子星轮毂",
+      "vinMasked": "LRWYGDEF2PC***309",
+      "batteryCapacityKwh": 78.4
+    }
+  ],
+  "/api/v1/vehicles/veh-m3h-black/snapshot": {
+    "vehicleId": "veh-m3h-black",
+    "state": "parked",
+    "collectedAt": 1797951600000,
+    "stale": false,
+    "batteryLevel": 63,
+    "ratedRangeKm": 276,
+    "estRangeKm": 248,
+    "chargeLimitSoc": 80,
+    "chargeType": null,
+    "chargePowerKw": null,
+    "chargerVoltageV": null,
+    "chargerCurrentA": null,
+    "timeToFullMin": null,
+    "chargeAddedKwh": null,
+    "speedKmh": 0,
+    "powerKw": null,
+    "shiftState": "P",
+    "insideTempC": 21,
+    "outsideTempC": 12,
+    "climateOn": false,
+    "batteryHeaterOn": false,
+    "locked": true,
+    "sentryMode": true,
+    "doorsOpen": false,
+    "windowsOpen": false,
+    "chargePortOpen": false,
+    "odometerKm": 28340,
+    "softwareVersion": "2026.44.25",
+    "locationName": "上海 · 浦东新区"
+  },
+  "/api/v1/vehicles/veh-m3h-black/ota?limit=10": {
+    "items": [
+      {
+        "id": "2026.44.25",
+        "version": "2026.44.25",
+        "installedAt": 1797609600000,
+        "odometerKm": 27800,
+        "daysOnPrevious": 28,
+        "highlights": []
+      }
+    ],
+    "nextCursor": null
+  },
+  "/api/v1/vehicles/veh-m3h-black/drives?limit=10": {
+    "items": [
+      {
+        "id": "d29965595",
+        "vehicleId": "veh-m3h-black",
+        "startTs": 1797935700000,
+        "endTs": 1797938460000,
+        "startAddress": "张江科学城",
+        "endAddress": "陆家嘴",
+        "distanceKm": 19.4,
+        "energyUsedKwh": 2.79,
+        "startBattery": 68,
+        "endBattery": 63,
+        "maxSpeedKmh": 82,
+        "outsideTempC": 8
+      }
+    ],
+    "nextCursor": "10"
+  },
+  "/api/v1/vehicles/veh-m3h-black/drives/stats?days=1": {
+    "count": 2,
+    "distanceKm": 38.2,
+    "whKm": 140.838,
+    "maxSpeedKmh": 82
+  },
+  "/api/v1/vehicles/veh-m3h-black/drives/d29965595": {
+    "id": "d29965595",
+    "vehicleId": "veh-m3h-black",
+    "startTs": 1797935700000,
+    "endTs": 1797938460000,
+    "startAddress": "张江科学城",
+    "endAddress": "陆家嘴",
+    "distanceKm": 19.4,
+    "energyUsedKwh": 2.79,
+    "startBattery": 68,
+    "endBattery": 63,
+    "maxSpeedKmh": 82,
+    "outsideTempC": 8
+  },
+  "/api/v1/vehicles/veh-m3h-black/drives/d29965595/track": [
+    {
+      "ts": 1797935700000,
+      "lat": 31.2,
+      "lng": 121.61,
+      "speedKmh": 0,
+      "powerKw": 0,
+      "batteryLevel": 68,
+      "elevationM": null
+    }
+  ],
+  "/api/v1/vehicles/veh-m3h-black/charges?limit=10": {
+    "items": [
+      {
+        "id": "c1797854400000",
+        "vehicleId": "veh-m3h-black",
+        "startTs": 1797854400000,
+        "endTs": 1797856920000,
+        "startBattery": 20,
+        "endBattery": 80,
+        "chargeType": "DC",
+        "energyAddedKwh": 36
+      }
+    ],
+    "nextCursor": "10"
+  },
+  "/api/v1/vehicles/veh-m3h-black/charges/stats?months=6": [
+    {
+      "month": "2026-07",
+      "count": 8,
+      "durationMin": 1608,
+      "energyAddedKwh": 220.8
+    },
+    {
+      "month": "2026-08",
+      "count": 8,
+      "durationMin": 1608,
+      "energyAddedKwh": 219.6
+    },
+    {
+      "month": "2026-09",
+      "count": 7,
+      "durationMin": 1566,
+      "energyAddedKwh": 194.4
+    },
+    {
+      "month": "2026-10",
+      "count": 8,
+      "durationMin": 1608,
+      "energyAddedKwh": 219.6
+    },
+    {
+      "month": "2026-11",
+      "count": 7,
+      "durationMin": 1248,
+      "energyAddedKwh": 185.4
+    },
+    {
+      "month": "2026-12",
+      "count": 6,
+      "durationMin": 1206,
+      "energyAddedKwh": 171
+    }
+  ],
+  "/api/v1/vehicles/veh-m3h-black/charges/c1797854400000": {
+    "id": "c1797854400000",
+    "vehicleId": "veh-m3h-black",
+    "startTs": 1797854400000,
+    "endTs": 1797856920000,
+    "startBattery": 20,
+    "endBattery": 80,
+    "chargeType": "DC",
+    "energyAddedKwh": 36,
+    "peakPowerKw": 82.29,
+    "avgPowerKw": 51.43
+  },
+  "/api/v1/vehicles/veh-m3h-black/charges/c1797854400000/curve": [
+    {
+      "ts": 1797854400000,
+      "powerKw": 20.57,
+      "voltageV": 350,
+      "currentA": 58.77,
+      "soc": 20,
+      "heaterActive": false
+    }
+  ],
+  "/api/v1/vehicles/veh-m3h-black/analysis": {
+    "health": [
+      {
+        "ts": 1796148000000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 27000
+      },
+      {
+        "ts": 1796474520000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 27200
+      },
+      {
+        "ts": 1796839200000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 27400
+      },
+      {
+        "ts": 1797165720000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 27600
+      },
+      {
+        "ts": 1797530400000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 27800
+      },
+      {
+        "ts": 1797856920000,
+        "capacityKwh": 60,
+        "rangeKm": 438,
+        "odometerKm": 28000
+      }
+    ],
+    "soc": [
+      {
+        "label": "40–50%",
+        "minutes": 88
+      },
+      {
+        "label": "50–60%",
+        "minutes": 316
+      },
+      {
+        "label": "60–70%",
+        "minutes": 890
+      },
+      {
+        "label": "70–80%",
+        "minutes": 593
+      },
+      {
+        "label": "80–90%",
+        "minutes": 82
+      }
+    ],
+    "temperature": [
+      {
+        "label": "5–10°C",
+        "count": 4,
+        "distanceKm": 222.5,
+        "whKm": 151.685,
+        "maxSpeedKmh": 116
+      },
+      {
+        "label": "10–15°C",
+        "count": 10,
+        "distanceKm": 731,
+        "whKm": 154.993,
+        "maxSpeedKmh": 126
+      },
+      {
+        "label": "15–20°C",
+        "count": 10,
+        "distanceKm": 731,
+        "whKm": 154.993,
+        "maxSpeedKmh": 126
+      },
+      {
+        "label": "20–25°C",
+        "count": 7,
+        "distanceKm": 403.7,
+        "whKm": 153.654,
+        "maxSpeedKmh": 126
+      },
+      {
+        "label": "25–30°C",
+        "count": 1,
+        "distanceKm": 143,
+        "whKm": 160.14,
+        "maxSpeedKmh": 126
+      }
+    ],
+    "speed": [
+      {
+        "label": "20–40 km/h",
+        "count": 14,
+        "distanceKm": 267.4,
+        "whKm": 140.838,
+        "maxSpeedKmh": 82
+      },
+      {
+        "label": "80–100 km/h",
+        "count": 18,
+        "distanceKm": 1963.8,
+        "whKm": 156.645,
+        "maxSpeedKmh": 126
+      }
+    ]
+  }
+}
