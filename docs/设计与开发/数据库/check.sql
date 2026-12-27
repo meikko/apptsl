@@ -80,6 +80,14 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL; END;
  UPDATE vehicle_bindings SET cleanup_state='retry',vin='TEST00000000V1N01',token_box='sample',key_id='test',
  auth_state='valid',cleanup_retry_at=now(),cleanup_deadline_at=now()+interval '1 hour' WHERE binding_id=x;
+ BEGIN
+  UPDATE vehicle_bindings SET auth_state='reauth' WHERE binding_id=x;
+  RAISE EXCEPTION 'split cleanup transition';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  UPDATE vehicle_bindings SET cleanup_retry_at=cleanup_deadline_at+interval '1 second' WHERE binding_id=x;
+  RAISE EXCEPTION 'late retry';
+ EXCEPTION WHEN check_violation THEN NULL; END;
  INSERT INTO vehicle_bindings(account_id,vin,consented_at,consent_version) VALUES(a,'TEST00000000V1N01',now(),'v1');
  IF NOT EXISTS(SELECT FROM vehicle_bindings WHERE account_id=a AND binding_id<>x AND ended_at IS NULL) THEN RAISE EXCEPTION 'rebind'; END IF;
  UPDATE vehicle_bindings SET cleanup_state='superseded',vin=NULL,token_box=NULL,key_id=NULL,auth_state='removed',cleanup_retry_at=NULL WHERE binding_id=x;
@@ -92,16 +100,16 @@ DECLARE dest uuid; target uuid; old_account uuid; ident uuid; n int;
 BEGIN
  SELECT account_id,binding_id INTO STRICT dest,target FROM vehicle_bindings WHERE vin='TEST00000000V1N02';
  UPDATE vehicle_bindings SET status='active',bound_at=now() WHERE binding_id=target;
- FOR n IN 1..2 LOOP
+ FOR n IN 1..3 LOOP
   old_account:=gen_random_uuid(); ident:=gen_random_uuid();
   INSERT INTO accounts(id,uid,owner_id) VALUES(old_account,'99999'||n,ident);
   INSERT INTO wechat_identities(id,account_id,app_id,open_id,role) VALUES(ident,old_account,'test','old'||n,'owner');
   INSERT INTO sessions(identity_id,client,token_digest,expires_at) VALUES(ident,'wx','old',now()+interval '1 day');
-  IF n=2 THEN
+  IF n>=2 THEN
    INSERT INTO vehicle_bindings(account_id,consented_at,consent_version,status,auth_state,ended_at,stopped_at,purged_at,cleanup_state)
-    VALUES(old_account,now(),'v1','ended','removed',now(),now(),now(),'verified');
+    VALUES(old_account,now(),'v1','ended','removed',now(),now(),now(),CASE WHEN n=2 THEN 'verified' ELSE 'unknown' END);
    DELETE FROM vehicle_bindings WHERE account_id=old_account AND status='ended' AND purged_at IS NOT NULL
-    AND cleanup_state IN ('none','verified','superseded') AND vin IS NULL AND token_box IS NULL;
+    AND cleanup_state IN ('none','verified','superseded','unknown') AND vin IS NULL AND token_box IS NULL AND key_id IS NULL AND cleanup_retry_at IS NULL;
    IF NOT FOUND THEN RAISE EXCEPTION 'ended row not removed'; END IF;
   END IF;
   DELETE FROM wechat_identities WHERE id=ident;

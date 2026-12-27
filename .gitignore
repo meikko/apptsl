@@ -12,6 +12,7 @@ coverage/
 logs/
 state/
 tools/
+/dev/
 *.log
 *.pid
 *.sock

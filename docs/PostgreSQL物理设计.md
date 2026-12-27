@@ -135,7 +135,7 @@ CREATE UNIQUE INDEX occupied_account ON vehicle_bindings (account_id) WHERE ende
 CREATE UNIQUE INDEX occupied_vin ON vehicle_bindings (vin) WHERE ended_at IS NULL;
 CREATE INDEX cleanup_queue ON vehicle_bindings (cleanup_retry_at) WHERE cleanup_state IN ('pending','retry');
 CREATE INDEX binding_history ON vehicle_bindings (account_id,created_at DESC);
-CREATE INDEX token_due ON vehicle_bindings (expires_at) WHERE auth_state='valid';
+CREATE INDEX token_due ON vehicle_bindings (issued_at) WHERE auth_state='valid' AND ended_at IS NULL;
 ```
 
 ## 3. 微信关系 `wechat_identities`
