@@ -1,0 +1,79 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "车况",
+        "enablePullDownRefresh": true,
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#f6f7f9",
+        "backgroundColor": "#f6f7f9"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#f6f7f9",
+        "backgroundColor": "#f6f7f9"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "subpackages/drives",
+      "pages": [
+        {
+          "path": "list/index",
+          "style": {
+            "navigationBarTitleText": "行程",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "replay/index",
+          "style": {
+            "navigationBarTitleText": "轨迹回放",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
+          }
+        }
+      ]
+    },
+    {
+      "root": "subpackages/energy",
+      "pages": [
+        {
+          "path": "overview/index",
+          "style": {
+            "navigationBarTitleText": "电量",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "charge-detail/index",
+          "style": {
+            "navigationBarTitleText": "充电曲线",
+            "navigationBarTextStyle": "black",
+            "navigationBarBackgroundColor": "#f6f7f9",
+            "backgroundColor": "#f6f7f9"
+          }
+        }
+      ]
+    }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#f6f7f9",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f7f9",
+    "backgroundTextStyle": "dark"
+  }
+}

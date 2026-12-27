@@ -1,0 +1,41 @@
+{
+  "name": "小特助手",
+  "appid": "",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "vueVersion": "3",
+  "mp-weixin": {
+    "appid": "",
+    "usingComponents": true,
+    "lazyCodeLoading": "requiredComponents",
+    "setting": {
+      "minified": true,
+      "urlCheck": true,
+      "ignoreUploadUnusedFiles": true,
+      "skylineRenderEnable": false
+    },
+    "packOptions": {
+      "ignore": [],
+      "include": [
+        {
+          "type": "file",
+          "value": "subpackages/drives/model3.br"
+        },
+        {
+          "type": "folder",
+          "value": "static"
+        },
+        {
+          "type": "folder",
+          "value": "subpackages/drives/static"
+        }
+      ]
+    },
+    "libVersion": "3.17.6"
+  },
+  "h5": {
+    "router": {
+      "mode": "hash"
+    }
+  }
+}
